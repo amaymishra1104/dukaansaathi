@@ -1,5 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert';
+import './setup';
 import { parseSpeechIntent } from '../lib/intent-parser';
 import { Customer } from '../lib/types';
 
@@ -351,6 +352,92 @@ describe('Stage 0: Intent & Number Parser Test Suite', () => {
         res.clarificationPrompt,
         'Rahul ko udhaar likhna hai ya Rahul ne jama kiye?'
       );
+    });
+  });
+
+  describe('Natural phrasing improvements & safety guards', () => {
+    test('"Add 800 rupees to Amit account" -> ADD_CREDIT, Amit Jain, 800', () => {
+      const res = parseSpeechIntent('Add 800 rupees to Amit account', seedCustomers);
+      assert.strictEqual(res.intent, 'ADD_CREDIT');
+      assert.strictEqual(res.customerName, 'Amit Jain');
+      assert.strictEqual(res.amount, 800);
+      assert.strictEqual(res.requiresConfirmation, true);
+    });
+
+    test('"Add five hundred rupees to Rahul" -> ADD_CREDIT, Rahul Sharma, 500', () => {
+      const res = parseSpeechIntent('Add five hundred rupees to Rahul', seedCustomers);
+      assert.strictEqual(res.intent, 'ADD_CREDIT');
+      assert.strictEqual(res.customerName, 'Rahul Sharma');
+      assert.strictEqual(res.amount, 500);
+      assert.strictEqual(res.requiresConfirmation, true);
+    });
+
+    test('"Amit ke account mein 700 add karo" -> ADD_CREDIT, Amit Jain, 700', () => {
+      const res = parseSpeechIntent('Amit ke account mein 700 add karo', seedCustomers);
+      assert.strictEqual(res.intent, 'ADD_CREDIT');
+      assert.strictEqual(res.customerName, 'Amit Jain');
+      assert.strictEqual(res.amount, 700);
+      assert.strictEqual(res.requiresConfirmation, true);
+    });
+
+    test('"Rahul ke khate mein 300 jod do" -> ADD_CREDIT, Rahul Sharma, 300', () => {
+      const res = parseSpeechIntent('Rahul ke khate mein 300 jod do', seedCustomers);
+      assert.strictEqual(res.intent, 'ADD_CREDIT');
+      assert.strictEqual(res.customerName, 'Rahul Sharma');
+      assert.strictEqual(res.amount, 300);
+      assert.strictEqual(res.requiresConfirmation, true);
+    });
+
+    test('"Rahul ne 400 dia" -> RECORD_PAYMENT, Rahul Sharma, 400', () => {
+      const res = parseSpeechIntent('Rahul ne 400 dia', seedCustomers);
+      assert.strictEqual(res.intent, 'RECORD_PAYMENT');
+      assert.strictEqual(res.customerName, 'Rahul Sharma');
+      assert.strictEqual(res.amount, 400);
+      assert.strictEqual(res.requiresConfirmation, true);
+    });
+
+    test('"Rahul ne 400 de di" -> RECORD_PAYMENT, Rahul Sharma, 400', () => {
+      const res = parseSpeechIntent('Rahul ne 400 de di', seedCustomers);
+      assert.strictEqual(res.intent, 'RECORD_PAYMENT');
+      assert.strictEqual(res.customerName, 'Rahul Sharma');
+      assert.strictEqual(res.amount, 400);
+      assert.strictEqual(res.requiresConfirmation, true);
+    });
+
+    test('"Rahul owes me 600" -> ADD_CREDIT, Rahul Sharma, 600', () => {
+      const res = parseSpeechIntent('Rahul owes me 600', seedCustomers);
+      assert.strictEqual(res.intent, 'ADD_CREDIT');
+      assert.strictEqual(res.customerName, 'Rahul Sharma');
+      assert.strictEqual(res.amount, 600);
+      assert.strictEqual(res.requiresConfirmation, true);
+    });
+
+    test('"Sunita ko do sau aur pachas udhaar" -> ADD_CREDIT, Sunita Devi, 250', () => {
+      const res = parseSpeechIntent('Sunita ko do sau aur pachas udhaar', seedCustomers);
+      assert.strictEqual(res.intent, 'ADD_CREDIT');
+      assert.strictEqual(res.customerName, 'Sunita Devi');
+      assert.strictEqual(res.amount, 250);
+      assert.strictEqual(res.requiresConfirmation, true);
+    });
+
+    test('Keep asking, not acting on verbless and ambiguous multi-amount commands', () => {
+      // 1. "Rahul 500"
+      const res1 = parseSpeechIntent('Rahul 500', seedCustomers);
+      assert.strictEqual(res1.intent, 'UNKNOWN');
+      assert.strictEqual(res1.requiresConfirmation, false);
+      assert.strictEqual(res1.clarificationPrompt, 'Rahul ko udhaar likhna hai ya Rahul ne jama kiye?');
+
+      // 2. "Rahul ko 1000 udhaar 500 nahi"
+      const res2 = parseSpeechIntent('Rahul ko 1000 udhaar 500 nahi', seedCustomers);
+      assert.strictEqual(res2.intent, 'UNKNOWN');
+      assert.strictEqual(res2.requiresConfirmation, false);
+      assert.ok(res2.clarificationPrompt, 'Must ask a clarifying question');
+
+      // 3. "Sunita ne kal 500 liye the aaj 200 wapas kiye"
+      const res3 = parseSpeechIntent('Sunita ne kal 500 liye the aaj 200 wapas kiye', seedCustomers);
+      assert.strictEqual(res3.intent, 'UNKNOWN');
+      assert.strictEqual(res3.requiresConfirmation, false);
+      assert.ok(res3.clarificationPrompt, 'Must ask a clarifying question');
     });
   });
 });

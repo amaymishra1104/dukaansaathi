@@ -1,5 +1,35 @@
+import fs from 'fs';
+import path from 'path';
+import os from 'os';
+
 // Test Isolation and Safety Guard
-// Enforces that tests never touch a production database
+// Enforces that tests never touch a production database or overwrite production data
+const testDataDir = path.join(os.tmpdir(), 'dukaansaathi-tests');
+if (!fs.existsSync(testDataDir)) {
+  fs.mkdirSync(testDataDir, { recursive: true });
+}
+const testDataFile = path.join(
+  testDataDir,
+  `dukaansaathi-test-${Date.now()}-${Math.random().toString(36).substring(2, 7)}.json`
+);
+
+// If real data exists, copy it to the temp file so tests have baseline seed data
+const realDataFile = path.join(process.cwd(), 'data', 'dukaansaathi.json');
+if (fs.existsSync(realDataFile)) {
+  fs.copyFileSync(realDataFile, testDataFile);
+}
+
+process.env.DATA_FILE_PATH = testDataFile;
+
+process.on('exit', () => {
+  try {
+    if (fs.existsSync(testDataFile)) {
+      fs.unlinkSync(testDataFile);
+    }
+  } catch {
+    // ignore
+  }
+});
 
 if (process.env.TEST_DATABASE_URL) {
   process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;

@@ -159,10 +159,9 @@ function isDoVerb(tokens: string[], index: number): boolean {
   return false;
 }
 
-function isNumberToken(tokens: string[], index: number): boolean {
-  const t = tokens[index].toLowerCase();
-  if (isDoVerb(tokens, index)) return false;
-
+function isBaseNumberOrMultiplierToken(token: string): boolean {
+  if (!token) return false;
+  const t = token.toLowerCase();
   return (
     /^\d+(\.\d+)?$/.test(t) ||
     /^\d+k$/i.test(t) ||
@@ -171,6 +170,29 @@ function isNumberToken(tokens: string[], index: number): boolean {
     FRACTIONS[t] !== undefined ||
     t === 'saadhe' || t === 'sadhe' || t === 'साढ़े'
   );
+}
+
+function isAdditiveConjunction(tokens: string[], index: number): boolean {
+  const t = tokens[index].toLowerCase();
+  if (t !== 'aur' && t !== 'and' && t !== 'और') return false;
+  if (index === 0 || index >= tokens.length - 1) return false;
+
+  // Previous and next tokens must be base numbers, multipliers, or fractions
+  if (!isBaseNumberOrMultiplierToken(tokens[index - 1])) return false;
+  if (!isBaseNumberOrMultiplierToken(tokens[index + 1])) return false;
+
+  return true;
+}
+
+function isNumberToken(tokens: string[], index: number): boolean {
+  const t = tokens[index].toLowerCase();
+  if (isDoVerb(tokens, index)) return false;
+
+  if (t === 'aur' || t === 'and' || t === 'और') {
+    return isAdditiveConjunction(tokens, index);
+  }
+
+  return isBaseNumberOrMultiplierToken(t);
 }
 
 function isValidPreMultiplierToken(tokens: string[], index: number): boolean {
@@ -192,6 +214,11 @@ function parseTokenSpan(tokens: string[]): number | null {
 
   while (i < tokens.length) {
     const raw = tokens[i].toLowerCase();
+
+    if (raw === 'aur' || raw === 'and' || raw === 'और') {
+      i++;
+      continue;
+    }
 
     const kMatch = raw.match(/^(\d+(?:\.\d+)?)k$/i);
     if (kMatch) {
@@ -589,6 +616,21 @@ export function extractCustomerName(
         else if (m === 'ka' || m === 'ki' || m === 'ke' || m === 'का' || m === 'की' || m === 'के') marker = 'ka';
         break;
       }
+
+      // Check preposition before customer: "to Amit", "from Amit"
+      const preMatch = textLower.match(new RegExp(`(?:^|\\s)(to|from)\\s+${alias}(?:$|\\s|'s|\\b)`, 'i'));
+      if (preMatch) {
+        const m = preMatch[1].toLowerCase();
+        if (m === 'to') marker = 'ko';
+        else if (m === 'from') marker = 'se';
+        break;
+      }
+
+      // Check "Rahul owes"
+      if (new RegExp(`(?:^|\\s)${alias}\\s+(?:owes|owe)\\b`, 'i').test(textLower)) {
+        marker = 'ko';
+        break;
+      }
     }
 
     return {
@@ -605,9 +647,10 @@ export function extractCustomerName(
     { regex: /([a-zA-Z\u0900-\u097F]+(?:\s+[a-zA-Z\u0900-\u097F]+)?)\s+(?:ne|ने)\b/i, marker: 'ne' as const },
     { regex: /([a-zA-Z\u0900-\u097F]+(?:\s+[a-zA-Z\u0900-\u097F]+)?)\s+(?:se|से)\b/i, marker: 'se' as const },
     { regex: /([a-zA-Z\u0900-\u097F]+(?:\s+[a-zA-Z\u0900-\u097F]+)?)\s+(?:ka|ki|ke|का|की|के)\b/i, marker: 'ka' as const },
-    { regex: /(?:udhaar\s+to|credit\s+to|to)\s+([a-zA-Z\u0900-\u097F]+)/i, marker: 'ko' as const },
-    { regex: /(?:payment\s+from|received\s+from|from)\s+([a-zA-Z\u0900-\u097F]+)/i, marker: 'se' as const },
+    { regex: /(?:udhaar\s+to|credit\s+to|\bto)\s+([a-zA-Z\u0900-\u097F]+(?:\s+[a-zA-Z\u0900-\u097F]+)?)(?:\s+(?:account|khata|khate))?/i, marker: 'ko' as const },
+    { regex: /(?:payment\s+from|received\s+from|\bfrom)\s+([a-zA-Z\u0900-\u097F]+(?:\s+[a-zA-Z\u0900-\u097F]+)?)/i, marker: 'se' as const },
     { regex: /([a-zA-Z\u0900-\u097F]+)\s+(?:paid|gives|pays|returned|gave\s+back)\b/i, marker: 'ne' as const },
+    { regex: /([a-zA-Z\u0900-\u097F]+)\s+(?:owes|owe)\b/i, marker: 'ko' as const },
     { regex: /(?:customer|grahak)\s+([a-zA-Z\u0900-\u097F]+)/i, marker: 'none' as const },
   ];
 
@@ -847,8 +890,10 @@ export function parseSpeechIntent(
   const amountPaise = amountDetails.amountPaise;
 
   // Repayment indicators:
-  // "X ne ... diye", "X ne ... wapas kiye", "X se ... mile", "X paid", "received from X", "returned", "gave back"
-  const isNeDiye = caseMarker === 'ne' && /(?:diye|diya|chuka|bhara|de\s*diye|दिए|दिया|किए|किया)/i.test(lower);
+  // "X ne ... diye", "X ne ... wapas kiye", "X se ... mile", "X paid", "received from X", "returned", "gave back", "dia", "de di"
+  const isNeDiye =
+    caseMarker === 'ne' &&
+    /(?:diye|diya|dia|de\s*diye|de\s*diya|de\s*dia|de\s*di|de\s*dee|chuka|bhara|bhare|दिए|दिया|दी|किए|किया)/i.test(lower);
   const isSeMile = caseMarker === 'se' && /(?:mile|mila|paaye|received|मिले|मिला)/i.test(lower);
   const isEnglishPayment = /\b(?:paid|pays|received\s+from|gave\s+back|returned|payment\s+from)\b/i.test(lower);
   const isExplicitPaymentWord = /(?:wapas|jama|lautaye|lautaya|chuka|\bpay\b|\bpays\b|\bpaid\b|\bpayment\b|वापस|जमा|चुका|वापिस)/i.test(lower);
@@ -856,9 +901,15 @@ export function parseSpeechIntent(
   const isPayment = isNeDiye || isSeMile || isEnglishPayment || isExplicitPaymentWord;
 
   // Credit indicators:
-  // "X ko ... diye", "X ko ... udhaar", "credit to X", "add kar do"
-  const isKoDiye = caseMarker === 'ko' && /(?:diye|diya|de\s*do|de\s*diya|दिए|दिया)/i.test(lower);
-  const isExplicitCreditWord = /(udhaar|credit|add\s*kar\s*do|khate\s*mein\s*likh|likh\s*lo|likh\s*do|उधार)/i.test(lower);
+  // "X ko ... diye", "X ko ... udhaar", "credit to X", "add kar do", "add karo", "jod do", "owes"
+  const isKoDiye = caseMarker === 'ko' && /(?:diye|diya|dia|de\s*do|de\s*diya|de\s*dia|दिए|दिया)/i.test(lower);
+  const isExplicitCreditWord =
+    /(?:udhaar|credit|उधार)\b/i.test(lower) ||
+    /\b(?:add\s*(?:kar\s*do|karo|karna|kariye|kijiye)|jod\s*(?:do|karo|de|dijiye|dena)|likh\s*(?:do|lo|karo|dijiye|dena))\b/i.test(lower) ||
+    /(?:khate|account)\s*mein\s*(?:jod|likh|add|daal)/i.test(lower) ||
+    /\b(?:add|credit)\b.*?\b(?:to|into|in)\b/i.test(lower) ||
+    /^\s*add\b/i.test(lower) ||
+    /\b(?:owes|owe)\b/i.test(lower);
 
   const isCredit = (isKoDiye || isExplicitCreditWord || (caseMarker === 'ko' && !isPayment)) && !isPayment;
 

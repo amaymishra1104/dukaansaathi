@@ -3,8 +3,13 @@ import path from 'path';
 import { Pool, PoolClient } from 'pg';
 import { Customer, Transaction, ShopSettings, StoreData } from './types';
 
-const DATA_DIR = path.join(process.cwd(), 'data');
-const DATA_FILE = path.join(DATA_DIR, 'dukaansaathi.json');
+export function getDataFilePath(): string {
+  return process.env.DATA_FILE_PATH || path.join(process.cwd(), 'data', 'dukaansaathi.json');
+}
+
+export function getDataDirPath(): string {
+  return path.dirname(getDataFilePath());
+}
 
 // In-memory fallback if disk write fails or running in read-only environment
 let inMemoryStore: StoreData | null = null;
@@ -379,13 +384,16 @@ export function loadStore(): StoreData {
     return inMemoryStore;
   }
 
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+  const dataDir = getDataDirPath();
+  const dataFile = getDataFilePath();
+
+  if (!fs.existsSync(dataDir)) {
+    fs.mkdirSync(dataDir, { recursive: true });
   }
 
-  if (fs.existsSync(DATA_FILE)) {
+  if (fs.existsSync(dataFile)) {
     try {
-      const content = fs.readFileSync(DATA_FILE, 'utf-8');
+      const content = fs.readFileSync(dataFile, 'utf-8');
       inMemoryStore = JSON.parse(content);
       return inMemoryStore!;
     } catch (err) {
@@ -403,11 +411,14 @@ export function loadStore(): StoreData {
 
 function saveStoreSync(data: StoreData): void {
   try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
+    const dataDir = getDataDirPath();
+    const dataFile = getDataFilePath();
+
+    if (!fs.existsSync(dataDir)) {
+      fs.mkdirSync(dataDir, { recursive: true });
     }
     const payload = JSON.stringify(data, null, 2);
-    const tempFile = `${DATA_FILE}.${Date.now()}.${Math.random().toString(36).substring(2, 6)}.tmp`;
+    const tempFile = `${dataFile}.${Date.now()}.${Math.random().toString(36).substring(2, 6)}.tmp`;
 
     // On Windows / OneDrive syncing folders, atomic rename can occasionally throw EPERM/EBUSY.
     // Try atomic temp rename with retry, falling back to direct write.
@@ -415,7 +426,7 @@ function saveStoreSync(data: StoreData): void {
     for (let attempt = 0; attempt < 5; attempt++) {
       try {
         fs.writeFileSync(tempFile, payload, 'utf-8');
-        fs.renameSync(tempFile, DATA_FILE);
+        fs.renameSync(tempFile, dataFile);
         saved = true;
         break;
       } catch {
@@ -427,7 +438,7 @@ function saveStoreSync(data: StoreData): void {
           }
         }
         if (attempt === 4) {
-          fs.writeFileSync(DATA_FILE, payload, 'utf-8');
+          fs.writeFileSync(dataFile, payload, 'utf-8');
           saved = true;
         }
       }
