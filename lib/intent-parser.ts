@@ -136,15 +136,12 @@ const FRACTIONS: Record<string, number> = {
 };
 
 export function normalizeDevanagariAndPunct(str: string): string {
-  // Convert Devanagari numerals
   let res = str.replace(/[०-९]/g, (d) => DEVANAGARI_DIGITS[d] || d);
-  // Remove commas in numbers (e.g. 1,200 -> 1200)
   res = res.replace(/(\d+),(\d+)/g, '$1$2');
   return res;
 }
 
 function isDoVerb(tokens: string[], index: number): boolean {
-  // Check if "do" is the verb "give/do" rather than number 2
   const t = tokens[index].toLowerCase();
   if (t !== 'do' && t !== 'दो') return false;
 
@@ -154,7 +151,6 @@ function isDoVerb(tokens: string[], index: number): boolean {
       return true;
     }
   }
-  // If at the end of utterance and preceded by non-number
   if (index === tokens.length - 1 && index > 0) {
     const prev = tokens[index - 1].toLowerCase();
     if (!isNumberToken(tokens, index - 1)) {
@@ -187,7 +183,6 @@ function parseTokenSpan(tokens: string[]): number | null {
   while (i < tokens.length) {
     const raw = tokens[i].toLowerCase();
 
-    // Check "1.5k" or "5k"
     const kMatch = raw.match(/^(\d+(?:\.\d+)?)k$/i);
     if (kMatch) {
       hasValid = true;
@@ -196,7 +191,6 @@ function parseTokenSpan(tokens: string[]): number | null {
       continue;
     }
 
-    // Check fractions "dedh", "dhai", "sawa"
     if (FRACTIONS[raw]) {
       hasValid = true;
       let val = FRACTIONS[raw];
@@ -209,7 +203,6 @@ function parseTokenSpan(tokens: string[]): number | null {
       continue;
     }
 
-    // Check "saadhe" / "sadhe" / "साढ़े" (adds 0.5 to unit)
     if (raw === 'saadhe' || raw === 'sadhe' || raw === 'साढ़े') {
       hasValid = true;
       let baseVal = 0;
@@ -233,7 +226,6 @@ function parseTokenSpan(tokens: string[]): number | null {
       continue;
     }
 
-    // Check digits
     if (/^\d+(\.\d+)?$/.test(raw)) {
       hasValid = true;
       let val = parseFloat(raw);
@@ -246,7 +238,6 @@ function parseTokenSpan(tokens: string[]): number | null {
       continue;
     }
 
-    // Check base word
     if (BASE_NUMBER_WORDS[raw] !== undefined) {
       hasValid = true;
       let val = BASE_NUMBER_WORDS[raw];
@@ -259,7 +250,6 @@ function parseTokenSpan(tokens: string[]): number | null {
       continue;
     }
 
-    // Check standalone multiplier
     if (MULTIPLIERS[raw]) {
       hasValid = true;
       const mult = MULTIPLIERS[raw];
@@ -292,7 +282,6 @@ export interface AmountDetailsResult {
 
 export function extractAmountsDetails(text: string): AmountDetailsResult {
   const norm = normalizeDevanagariAndPunct(text);
-  // Separate symbols but keep decimals inside numbers
   const clean = norm.replace(/[₹,?!]/g, ' ');
   const rawTokens = clean.split(/\s+/).filter(Boolean);
 
@@ -317,7 +306,6 @@ export function extractAmountsDetails(text: string): AmountDetailsResult {
     .map((s) => parseTokenSpan(s))
     .filter((v): v is number => v !== null && v > 0);
 
-  // Check multi-amount ambiguity vs correction
   if (values.length > 1) {
     const isCorrection =
       /(?:nahi|not|mat|change to|nahi nahi)[^\w\d]*\d+/i.test(clean) ||
@@ -360,7 +348,6 @@ function validateAmountBounds(val: number): AmountDetailsResult {
     };
   }
 
-  // Maximum Rs 10,00,000 per entry (100,000,000 paise)
   if (val > 1000000) {
     return {
       amount: null,
@@ -385,38 +372,61 @@ export function extractNumberFromSpeech(text: string): number | null {
   return details.amount;
 }
 
+export interface CustomerExtractionResult {
+  customerName?: string;
+  matchedCustomer?: Customer;
+  caseMarker?: 'ko' | 'ne' | 'se' | 'ka' | 'none';
+  isNew: boolean;
+}
+
 export function extractCustomerName(
   rawText: string,
   knownCustomers: Customer[]
-): {
-  customerName?: string;
-  matchedCustomer?: Customer;
-  isNew: boolean;
-} {
+): CustomerExtractionResult {
   const text = rawText.toLowerCase();
 
-  // 1. Search against known customers (longest first)
+  // Search against known customers (longest first)
   const sortedKnown = [...knownCustomers].sort((a, b) => b.name.length - a.name.length);
   for (const cust of sortedKnown) {
     const cName = cust.name.toLowerCase();
     const cFirst = cName.split(' ')[0];
 
-    // Check full name first
-    if (new RegExp(`\\b${cName}\\b`, 'i').test(text)) {
-      return { customerName: cust.name, matchedCustomer: cust, isNew: false };
-    }
-    // Check first name if unique or long enough (> 2 letters)
-    if (cFirst.length > 2 && new RegExp(`\\b${cFirst}\\b`, 'i').test(text)) {
-      return { customerName: cust.name, matchedCustomer: cust, isNew: false };
+    // Check full name or first name if distinct
+    const nameRegex = new RegExp(`\\b${cName}\\b`, 'i');
+    const firstRegex = cFirst.length > 2 ? new RegExp(`\\b${cFirst}\\b`, 'i') : null;
+
+    if (nameRegex.test(text) || (firstRegex && firstRegex.test(text))) {
+      // Find following case marker
+      const matchedNameStr = nameRegex.test(text) ? cName : cFirst;
+      const markerMatch = text.match(new RegExp(`${matchedNameStr}\\s+(ko|ne|se|ka|ki|ke)\\b`, 'i'));
+      let marker: CustomerExtractionResult['caseMarker'] = 'none';
+      if (markerMatch) {
+        const m = markerMatch[1].toLowerCase();
+        if (m === 'ko') marker = 'ko';
+        else if (m === 'ne') marker = 'ne';
+        else if (m === 'se') marker = 'se';
+        else if (m === 'ka' || m === 'ki' || m === 'ke') marker = 'ka';
+      }
+
+      return {
+        customerName: cust.name,
+        matchedCustomer: cust,
+        caseMarker: marker,
+        isNew: false,
+      };
     }
   }
 
-  // 2. Extract using Hindi & English markers
+  // Extract using Hindi & English markers
   const markerPatterns = [
-    /([a-zA-Z\u0900-\u097F]+(?:\s+[a-zA-Z\u0900-\u097F]+)?)\s+(?:ko|ke\s+account\s+mein|ke\s+khate\s+mein|ne|se|ka|ki|ke)\b/i,
-    /(?:udhaar\s+to|credit\s+to|payment\s+from|paid\s+by|from|to)\s+([a-zA-Z\u0900-\u097F]+(?:\s+[a-zA-Z\u0900-\u097F]+)?)/i,
-    /([a-zA-Z\u0900-\u097F]+)\s+(?:paid|gives|pays)\b/i,
-    /(?:customer|grahak)\s+([a-zA-Z\u0900-\u097F]+)/i,
+    { regex: /([a-zA-Z\u0900-\u097F]+(?:\s+[a-zA-Z\u0900-\u097F]+)?)\s+ko\b/i, marker: 'ko' as const },
+    { regex: /([a-zA-Z\u0900-\u097F]+(?:\s+[a-zA-Z\u0900-\u097F]+)?)\s+ne\b/i, marker: 'ne' as const },
+    { regex: /([a-zA-Z\u0900-\u097F]+(?:\s+[a-zA-Z\u0900-\u097F]+)?)\s+se\b/i, marker: 'se' as const },
+    { regex: /([a-zA-Z\u0900-\u097F]+(?:\s+[a-zA-Z\u0900-\u097F]+)?)\s+(?:ka|ki|ke)\b/i, marker: 'ka' as const },
+    { regex: /(?:udhaar\s+to|credit\s+to|to)\s+([a-zA-Z\u0900-\u097F]+)/i, marker: 'ko' as const },
+    { regex: /(?:payment\s+from|received\s+from|from)\s+([a-zA-Z\u0900-\u097F]+)/i, marker: 'se' as const },
+    { regex: /([a-zA-Z\u0900-\u097F]+)\s+(?:paid|gives|pays|returned|gave\s+back)\b/i, marker: 'ne' as const },
+    { regex: /(?:customer|grahak)\s+([a-zA-Z\u0900-\u097F]+)/i, marker: 'none' as const },
   ];
 
   const stopWords = new Set([
@@ -427,8 +437,8 @@ export function extractCustomerName(
     'paid', 'payment', 'cash'
   ]);
 
-  for (const pattern of markerPatterns) {
-    const match = rawText.match(pattern);
+  for (const item of markerPatterns) {
+    const match = rawText.match(item.regex);
     if (match && match[1]) {
       const candidate = match[1].trim();
       const firstWord = candidate.toLowerCase().split(' ')[0];
@@ -437,12 +447,16 @@ export function extractCustomerName(
           .split(' ')
           .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
           .join(' ');
-        return { customerName: formatted, isNew: true };
+        return {
+          customerName: formatted,
+          caseMarker: item.marker,
+          isNew: true,
+        };
       }
     }
   }
 
-  return { isNew: true };
+  return { isNew: true, caseMarker: 'none' };
 }
 
 export function parseSpeechIntent(
@@ -491,9 +505,45 @@ export function parseSpeechIntent(
     };
   }
 
+  // Update amount command during confirmation, e.g. "700 kar do", "saat sau kar do", "nahi nahi, 700 kar do"
+  const isUpdateAmount =
+    !/(?:udhaar|credit|jama|baaki|hisab|add\s*kar)/i.test(lower) &&
+    (/(?:amount|rupaye|rupees|paise)\s*.*?(?:kar\s*do|karo|change)/i.test(lower) ||
+      /(?:nahi|not)[^\w\d]*(?:nahi)?[^\w\d]*.*?(?:kar\s*do|karo)/i.test(lower) ||
+      /^(?:amount|change\s+to\s+)?(?:nahi\s+)?(?:[a-zA-Z\d\s]+)\s+(?:kar\s*do|karo)$/i.test(lower));
+
+  if (isUpdateAmount && amountDetails.amount) {
+    return {
+      intent: 'UPDATE_AMOUNT',
+      amount: amountDetails.amount,
+      amountPaise: amountDetails.amountPaise!,
+      rawText: text,
+      confidence: 0.95,
+      requiresConfirmation: true,
+      proposedReply: `Amount badal kar ₹${amountDetails.amount.toLocaleString('en-IN')} kar doon?`,
+    };
+  }
+
+  // Check for negation near transaction verbs: "nahi dena", "wapas nahi kiye", "nahi diya", "mat karo", etc.
+  const isNegated =
+    /(?:nahi|nahin|mat)\s*(?:diya|diye|dena|do|kiye|kiya|karna|likho|likhna|chahiye|lena|mile|mila|wapas)/i.test(lower) ||
+    /(?:wapas|jama|udhaar|credit)\s*(?:nahi|nahin|mat)/i.test(lower) ||
+    /(?:nahi|nahin)\s*(?:udhaar|jama|credit|wapas)/i.test(lower);
+
+  if (isNegated) {
+    return {
+      intent: 'UNKNOWN',
+      rawText: text,
+      confidence: 0.4,
+      requiresConfirmation: false,
+      clarificationPrompt: 'Aapne mana kiya hai ya entry nahi karni? Kripya saaf batayein.',
+      proposedReply: 'Entry cancel karni hai ya kuch aur likhna hai?',
+    };
+  }
+
   // Confirmation-state commands:
   // "Haan", "Haan kar do", "Save karo", "Confirm"
-  // Note: Only if the utterance is short or pure confirmation (e.g. NOT "Haan Rahul ko 500 udhaar")
+  // Note: Only if the whole utterance is short and nothing else meaningful follows
   const isBareConfirm =
     /^(haan|ha|haa|yes|yep|yeah|kar\s*do|save\s*karo|theek\s*hai|confirm|bilkul|done)\b/i.test(lower) &&
     !/(?:udhaar|jama|rupaye|rupees|rs|\d+|ko|ne|se)/i.test(lower);
@@ -505,25 +555,6 @@ export function parseSpeechIntent(
       confidence: 0.98,
       requiresConfirmation: false,
       proposedReply: 'Theek hai, confirm kar rahe hain.',
-    };
-  }
-
-  // Update amount command during confirmation, e.g. "700 kar do", "saat sau kar do", "nahi nahi, 700 kar do"
-  const isUpdateAmount =
-    !/(?:udhaar|credit|jama|baaki|hisab|add\s*kar)/i.test(lower) &&
-    (/(?:amount|rupaye|rupees|paise)\s*.*?(?:kar\s*do|karo|change)/i.test(lower) ||
-      /(?:nahi|not)[^\w\d]*(?:nahi)?[^\w\d]*.*?(?:kar\s*do|karo)/i.test(lower) ||
-      /^(?:amount|change\s+to\s+)?(?:nahi\s+)?(?:[a-zA-Z\d\s]+)\s+(?:kar\s*do|karo)$/i.test(lower));
-
-  if (isUpdateAmount && amountDetails.amount && !/(?:udhaar|jama|baaki)/i.test(lower)) {
-    return {
-      intent: 'UPDATE_AMOUNT',
-      amount: amountDetails.amount,
-      amountPaise: amountDetails.amountPaise!,
-      rawText: text,
-      confidence: 0.95,
-      requiresConfirmation: true,
-      proposedReply: `Amount badal kar ₹${amountDetails.amount.toLocaleString('en-IN')} kar doon?`,
     };
   }
 
@@ -613,17 +644,33 @@ export function parseSpeechIntent(
     };
   }
 
-  // Standard transactions (Credit or Payment)
-  const isPayment =
-    /(wapas|jama|lautaye|lautaya|chuka\s*diye|pay\s*kiya|paid|payment|received|mile|mila)/i.test(lower);
-
-  const isCredit =
-    /(udhaar|credit|de\s*diya|diya|de\s*do|add\s*kar\s*do|khate\s*mein\s*likh|likh\s*lo|likh\s*do)/i.test(lower) &&
-    !isPayment;
-
+  // Determine Direction (Credit vs Payment) using Case Markers and Verbs
+  const { customerName, matchedCustomer, caseMarker } = extractCustomerName(text, knownCustomers);
   const amount = amountDetails.amount;
   const amountPaise = amountDetails.amountPaise;
-  const { customerName, matchedCustomer } = extractCustomerName(text, knownCustomers);
+
+  // Repayment indicators:
+  // "X ne ... diye", "X ne ... wapas kiye", "X se ... mile", "X paid", "received from X", "returned", "gave back"
+  const isNeDiye = caseMarker === 'ne' && /(?:diye|diya|chuka|bhara|de\s*diye)/i.test(lower);
+  const isSeMile = caseMarker === 'se' && /(?:mile|mila|paaye|received)/i.test(lower);
+  const isEnglishPayment = /(?:paid|pays|received\s+from|gave\s+back|returned|payment\s+from)\b/i.test(lower);
+  const isExplicitPaymentWord = /(wapas|jama|lautaye|lautaya|chuka\s*diye|pay\s*kiya|payment)/i.test(lower);
+
+  const isPayment = isNeDiye || isSeMile || isEnglishPayment || isExplicitPaymentWord;
+
+  // Credit indicators:
+  // "X ko ... diye", "X ko ... udhaar", "credit to X", "add kar do"
+  const isKoDiye = caseMarker === 'ko' && /(?:diye|diya|de\s*do|de\s*diya)/i.test(lower);
+  const isExplicitCreditWord = /(udhaar|credit|add\s*kar\s*do|khate\s*mein\s*likh|likh\s*lo|likh\s*do)/i.test(lower);
+
+  const isCredit = (isKoDiye || isExplicitCreditWord || (caseMarker === 'ko' && !isPayment)) && !isPayment;
+
+  // Confidence calculation based on features extracted
+  let confidence = 0.5;
+  if (matchedCustomer) confidence += 0.25;
+  else if (customerName) confidence += 0.15;
+  if (amount) confidence += 0.2;
+  if (isPayment || isCredit) confidence += 0.05;
 
   if (isPayment) {
     if (!amount) {
@@ -632,7 +679,7 @@ export function parseSpeechIntent(
         customerName: matchedCustomer?.name || customerName,
         matchedCustomer,
         rawText: text,
-        confidence: 0.65,
+        confidence,
         requiresConfirmation: false,
         clarificationPrompt: customerName
           ? `${customerName} ne kitne rupaye jama / wapas kiye hain?`
@@ -647,7 +694,7 @@ export function parseSpeechIntent(
         amount: amount || undefined,
         amountPaise: amountPaise || undefined,
         rawText: text,
-        confidence: 0.65,
+        confidence,
         requiresConfirmation: false,
         clarificationPrompt: `₹${amount.toLocaleString('en-IN')} kis customer ne jama kiye hain?`,
         proposedReply: 'Kripya customer ka naam batayein.',
@@ -662,7 +709,7 @@ export function parseSpeechIntent(
       amount: amount || undefined,
       amountPaise: amountPaise || undefined,
       rawText: text,
-      confidence: 0.95,
+      confidence,
       requiresConfirmation: true,
       proposedReply: `${cName} ne ₹${amount.toLocaleString('en-IN')} jama kiye hain. Kya unke account mein entry save kar doon?`,
     };
@@ -675,7 +722,7 @@ export function parseSpeechIntent(
         customerName: matchedCustomer?.name || customerName,
         matchedCustomer,
         rawText: text,
-        confidence: 0.65,
+        confidence,
         requiresConfirmation: false,
         clarificationPrompt: customerName
           ? `${customerName} ko kitne rupaye ka udhaar diya hai?`
@@ -690,7 +737,7 @@ export function parseSpeechIntent(
         amount: amount || undefined,
         amountPaise: amountPaise || undefined,
         rawText: text,
-        confidence: 0.65,
+        confidence,
         requiresConfirmation: false,
         clarificationPrompt: `₹${amount.toLocaleString('en-IN')} ka udhaar kis customer ke naam likhna hai?`,
         proposedReply: 'Kripya customer ka naam batayein.',
@@ -705,7 +752,7 @@ export function parseSpeechIntent(
       amount: amount || undefined,
       amountPaise: amountPaise || undefined,
       rawText: text,
-      confidence: 0.95,
+      confidence,
       requiresConfirmation: true,
       proposedReply: `${cName} ke account mein ₹${amount.toLocaleString('en-IN')} udhaar add kar doon?`,
     };
