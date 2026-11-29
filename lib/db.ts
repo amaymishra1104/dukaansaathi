@@ -322,7 +322,7 @@ export function getPgPool(): Pool | null {
       process.env.DATABASE_URL.includes('127.0.0.1');
     pgPool = new Pool({
       connectionString: process.env.DATABASE_URL,
-      ssl: isLocal ? false : { rejectUnauthorized: false },
+      ssl: isLocal ? false : true,
     });
   }
   return pgPool;
