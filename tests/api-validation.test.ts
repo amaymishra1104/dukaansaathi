@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert';
-import { executeTransaction, createCustomer, loadStore, withLock } from '../lib/db';
+import { executeTransaction, createCustomer, loadStore } from '../lib/db';
 
 describe('Stage 4: Server Validation & Idempotency Invariants', () => {
   test('executeTransaction rejects fractional paise', async () => {

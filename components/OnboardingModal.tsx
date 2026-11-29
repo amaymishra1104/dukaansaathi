@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Store, User, Globe, ArrowRight, X } from 'lucide-react';
+import { Store, User, ArrowRight, X } from 'lucide-react';
 import { ShopSettings } from '@/lib/types';
 import { soundBox } from '@/lib/audio-chimes';
 

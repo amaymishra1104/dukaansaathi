@@ -2,12 +2,9 @@
 
 import React, { useState } from 'react';
 import {
-  FileText,
   ArrowUpRight,
   ArrowDownLeft,
-  Filter,
   Receipt,
-  User,
 } from 'lucide-react';
 import { Transaction } from '@/lib/types';
 

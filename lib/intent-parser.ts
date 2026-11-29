@@ -152,7 +152,6 @@ function isDoVerb(tokens: string[], index: number): boolean {
     }
   }
   if (index === tokens.length - 1 && index > 0) {
-    const prev = tokens[index - 1].toLowerCase();
     if (!isNumberToken(tokens, index - 1)) {
       return true;
     }

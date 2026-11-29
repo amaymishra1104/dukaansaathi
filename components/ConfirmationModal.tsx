@@ -1,11 +1,9 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   Check,
   X,
-  AlertCircle,
-  ArrowRight,
   UserPlus,
   Edit2,
   Mic,
@@ -28,17 +26,16 @@ export function ConfirmationModal({
   onConfirm,
   onCancel,
   isSaving,
-  assistantVoiceState,
 }: ConfirmationModalProps) {
   const [editingAmount, setEditingAmount] = useState(false);
   const [customAmount, setCustomAmount] = useState<string>('');
+  const [prevId, setPrevId] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (pending) {
-      setCustomAmount(pending.amount.toString());
-      setEditingAmount(false);
-    }
-  }, [pending]);
+  if (pending && pending.id !== prevId) {
+    setPrevId(pending.id);
+    setCustomAmount(pending.amount.toString());
+    setEditingAmount(false);
+  }
 
   if (!pending) return null;
 

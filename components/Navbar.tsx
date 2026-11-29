@@ -9,7 +9,6 @@ import {
   Sparkles,
   Globe,
   CheckCircle2,
-  AlertCircle,
 } from 'lucide-react';
 import { ShopSettings } from '@/lib/types';
 import { soundBox } from '@/lib/audio-chimes';

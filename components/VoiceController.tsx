@@ -7,12 +7,7 @@ import {
   Send,
   Sparkles,
   Volume2,
-  VolumeX,
   AlertCircle,
-  CheckCircle2,
-  HelpCircle,
-  RotateCcw,
-  RefreshCw,
   Info,
 } from 'lucide-react';
 import {
@@ -69,7 +64,10 @@ export function VoiceController({
       type: 'normal',
     },
   ]);
-  const [isSpeechSupported, setIsSpeechSupported] = useState<boolean>(true);
+  const [isSpeechSupported, setIsSpeechSupported] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    return getSpeechRecognitionConstructor() !== null;
+  });
   const [permissionError, setPermissionError] = useState<string | null>(null);
   const [isSpeakingResponse, setIsSpeakingResponse] = useState<boolean>(false);
 
@@ -101,14 +99,6 @@ export function VoiceController({
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [conversation]);
-
-  // Check Web Speech API support
-  useEffect(() => {
-    const SpeechConstructor = getSpeechRecognitionConstructor();
-    if (!SpeechConstructor) {
-      setIsSpeechSupported(false);
-    }
-  }, []);
 
   const addAssistantMessage = useCallback(
     (
@@ -493,7 +483,9 @@ export function VoiceController({
     }
   };
 
-  startListeningRef.current = startListening;
+  useEffect(() => {
+    startListeningRef.current = startListening;
+  });
 
   const stopListening = () => {
     if (recognitionRef.current) {

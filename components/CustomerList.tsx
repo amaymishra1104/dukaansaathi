@@ -5,11 +5,8 @@ import {
   Search,
   UserPlus,
   Phone,
-  ArrowRight,
-  TrendingUp,
   PlusCircle,
   MinusCircle,
-  FileText,
 } from 'lucide-react';
 import { Customer } from '@/lib/types';
 import { soundBox } from '@/lib/audio-chimes';

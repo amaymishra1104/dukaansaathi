@@ -6,7 +6,6 @@ import {
   Phone,
   ArrowUpRight,
   ArrowDownLeft,
-  Calendar,
   Share2,
   PlusCircle,
   MinusCircle,
@@ -32,16 +31,24 @@ export function CustomerDetailModal({
 
   useEffect(() => {
     if (!customer) return;
-    setLoading(true);
-    fetch(`/api/customers/${customer.id}`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success) {
+    let active = true;
+    const loadTx = async () => {
+      try {
+        const res = await fetch(`/api/customers/${customer.id}`);
+        const data = await res.json();
+        if (active && data.success) {
           setTransactions(data.data.transactions);
         }
-      })
-      .catch((err) => console.error(err))
-      .finally(() => setLoading(false));
+      } catch (err) {
+        console.error(err);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    loadTx();
+    return () => {
+      active = false;
+    };
   }, [customer]);
 
   if (!customer) return null;

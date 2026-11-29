@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Crown, ArrowRight, AlertTriangle } from 'lucide-react';
+import { Crown } from 'lucide-react';
 import { Customer } from '@/lib/types';
 
 interface TopDebtorsCardProps {

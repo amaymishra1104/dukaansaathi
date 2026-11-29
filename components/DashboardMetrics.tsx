@@ -2,12 +2,10 @@
 
 import React from 'react';
 import {
-  TrendingUp,
   Users,
   ArrowDownLeft,
   ArrowUpRight,
   Wallet,
-  IndianRupee,
 } from 'lucide-react';
 
 interface DashboardMetricsProps {

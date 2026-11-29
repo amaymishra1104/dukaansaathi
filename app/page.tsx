@@ -21,7 +21,6 @@ import {
 } from '@/lib/types';
 import { soundBox } from '@/lib/audio-chimes';
 import { speakText } from '@/lib/speech';
-import { Sparkles, Info, ShieldCheck } from 'lucide-react';
 
 export default function DukaanSaathiApp() {
   const [settings, setSettings] = useState<ShopSettings>({
@@ -101,8 +100,52 @@ export default function DukaanSaathiApp() {
   }, []);
 
   useEffect(() => {
-    loadDashboardData();
-  }, [loadDashboardData]);
+    let ignore = false;
+    const fetchInit = async () => {
+      try {
+        const [dashRes, custRes, txRes, setRes] = await Promise.all([
+          fetch('/api/dashboard').then((r) => r.json()),
+          fetch('/api/customers').then((r) => r.json()),
+          fetch('/api/transactions?limit=50').then((r) => r.json()),
+          fetch('/api/settings').then((r) => r.json()),
+        ]);
+
+        if (ignore) return;
+
+        if (dashRes.success) {
+          setMetrics({
+            totalOutstandingPaise: dashRes.data.totalOutstandingPaise,
+            totalCustomers: dashRes.data.totalCustomers,
+            todayCreditPaise: dashRes.data.todayCreditPaise,
+            todayPaymentPaise: dashRes.data.todayPaymentPaise,
+            todayTransactionsCount: dashRes.data.todayTransactionsCount,
+          });
+          setTopDebtors(dashRes.data.topDebtors || []);
+        }
+
+        if (custRes.success) {
+          setCustomers(custRes.data);
+        }
+
+        if (txRes.success) {
+          setTransactions(txRes.data);
+        }
+
+        if (setRes.success && setRes.data) {
+          setSettings(setRes.data);
+          if (!setRes.data.onboarded) {
+            setShowOnboarding(true);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load dashboard data:', err);
+      }
+    };
+    fetchInit();
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   // Update Settings
   const handleUpdateSettings = async (newSettings: Partial<ShopSettings>) => {
@@ -184,7 +227,6 @@ export default function DukaanSaathiApp() {
           return;
         }
 
-        const tx = result.data.transaction;
         const updatedCustomer = result.data.customer;
 
         soundBox.play('success');

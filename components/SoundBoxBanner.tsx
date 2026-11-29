@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Volume2, CheckCircle2, ShieldCheck } from 'lucide-react';
+import { Volume2 } from 'lucide-react';
 
 interface SoundBoxBannerProps {
   activeNotification: {
