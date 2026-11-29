@@ -22,6 +22,7 @@ function getInitialDemoData(): StoreData {
       name: 'Rahul Sharma',
       phone: '9876543210',
       balancePaise: 150000, // ₹1,500.00
+      aliases: ['राहुल', 'राहुल शर्मा', 'rahul'],
       createdAt: formatIso(72),
       updatedAt: formatIso(2),
     },
@@ -30,6 +31,7 @@ function getInitialDemoData(): StoreData {
       name: 'Ramesh Patel',
       phone: '9823456789',
       balancePaise: 230000, // ₹2,300.00
+      aliases: ['रमेश', 'रमेश पटेल', 'ramesh'],
       createdAt: formatIso(60),
       updatedAt: formatIso(5),
     },
@@ -38,6 +40,7 @@ function getInitialDemoData(): StoreData {
       name: 'Priya Verma',
       phone: '9711223344',
       balancePaise: 75000, // ₹750.00
+      aliases: ['प्रिया', 'प्रिया वर्मा', 'priya'],
       createdAt: formatIso(48),
       updatedAt: formatIso(12),
     },
@@ -46,6 +49,7 @@ function getInitialDemoData(): StoreData {
       name: 'Amit Jain',
       phone: '9988776655',
       balancePaise: 320000, // ₹3,200.00
+      aliases: ['अमित', 'अमित जैन', 'amit'],
       createdAt: formatIso(40),
       updatedAt: formatIso(3),
     },
@@ -54,6 +58,7 @@ function getInitialDemoData(): StoreData {
       name: 'Suresh Gupta',
       phone: '9123456780',
       balancePaise: 110000, // ₹1,100.00
+      aliases: ['सुरेश', 'सुरेश गुप्ता', 'suresh'],
       createdAt: formatIso(36),
       updatedAt: formatIso(8),
     },
@@ -62,6 +67,7 @@ function getInitialDemoData(): StoreData {
       name: 'Sunita Devi',
       phone: '9810123456',
       balancePaise: 45000, // ₹450.00
+      aliases: ['सुनीता', 'सुनीता देवी', 'sunita'],
       createdAt: formatIso(30),
       updatedAt: formatIso(15),
     },
@@ -70,6 +76,7 @@ function getInitialDemoData(): StoreData {
       name: 'Vikram Singh',
       phone: '9765432109',
       balancePaise: 280000, // ₹2,800.00
+      aliases: ['विक्रम', 'विक्रम सिंह', 'vikram'],
       createdAt: formatIso(24),
       updatedAt: formatIso(1),
     },
@@ -78,6 +85,7 @@ function getInitialDemoData(): StoreData {
       name: 'Pooja Mehra',
       phone: '9654321870',
       balancePaise: 90000, // ₹900.00
+      aliases: ['पूजा', 'पूजा मेहरा', 'pooja', 'puja'],
       createdAt: formatIso(20),
       updatedAt: formatIso(7),
     },
@@ -86,6 +94,7 @@ function getInitialDemoData(): StoreData {
       name: 'Deepak Chawla',
       phone: '9871122334',
       balancePaise: 175000, // ₹1,750.00
+      aliases: ['दीपक', 'दीपक चावला', 'deepak'],
       createdAt: formatIso(18),
       updatedAt: formatIso(4),
     },
@@ -94,6 +103,7 @@ function getInitialDemoData(): StoreData {
       name: 'Neha Agarwal',
       phone: '9911998877',
       balancePaise: 35000, // ₹350.00
+      aliases: ['नेहा', 'नेहा अग्रवाल', 'neha'],
       createdAt: formatIso(12),
       updatedAt: formatIso(6),
     },
@@ -269,29 +279,22 @@ export async function getCustomerById(id: string): Promise<Customer | null> {
 
 export async function findCustomerByName(nameQuery: string): Promise<Customer | null> {
   const store = loadStore();
-  const normalizedQuery = nameQuery.toLowerCase().trim();
+  const normalizedQuery = nameQuery.toLowerCase().trim().normalize('NFC');
   if (!normalizedQuery) return null;
 
-  // 1. Exact match
+  // 1. Exact match on customer name
   const exact = store.customers.find(
-    (c) => c.name.toLowerCase() === normalizedQuery
+    (c) => c.name.toLowerCase().normalize('NFC') === normalizedQuery
   );
   if (exact) return exact;
 
-  // 2. Starts with / first name match
-  const firstName = normalizedQuery.split(/\s+/)[0];
-  const byFirst = store.customers.find((c) => {
-    const cFirst = c.name.toLowerCase().split(/\s+/)[0];
-    return cFirst === firstName || c.name.toLowerCase().startsWith(normalizedQuery);
-  });
-  if (byFirst) return byFirst;
-
-  // 3. Substring match
-  const partial = store.customers.find((c) =>
-    c.name.toLowerCase().includes(normalizedQuery)
+  // 2. Exact match on aliases
+  const byAlias = store.customers.find((c) =>
+    c.aliases?.some((a) => a.toLowerCase().normalize('NFC') === normalizedQuery)
   );
-  if (partial) return partial;
+  if (byAlias) return byAlias;
 
+  // No substring or fuzzy matching - return null so caller must create or ask
   return null;
 }
 

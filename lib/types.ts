@@ -5,6 +5,7 @@ export interface Customer {
   name: string;
   phone?: string;
   balancePaise: number; // Integer paise (e.g. ₹1,500 = 150000)
+  aliases?: string[];
   createdAt: string;
   updatedAt: string;
 }

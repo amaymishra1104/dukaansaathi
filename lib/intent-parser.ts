@@ -372,57 +372,141 @@ export function extractNumberFromSpeech(text: string): number | null {
   return details.amount;
 }
 
+const DEV_TO_ROMAN_MAP: Record<string, string> = {
+  'क': 'k', 'ख': 'kh', 'ग': 'g', 'घ': 'gh', 'ङ': 'ng',
+  'च': 'ch', 'छ': 'chh', 'ज': 'j', 'झ': 'jh', 'ञ': 'ny',
+  'ट': 't', 'ठ': 'th', 'ड': 'd', 'ढ': 'dh', 'ण': 'n',
+  'त': 't', 'थ': 'th', 'द': 'd', 'ध': 'dh', 'न': 'n',
+  'प': 'p', 'फ': 'ph', 'ब': 'b', 'भ': 'bh', 'म': 'm',
+  'य': 'y', 'र': 'r', 'ल': 'l', 'व': 'v', 'श': 'sh', 'ष': 'sh', 'स': 's', 'ह': 'h',
+  'अ': 'a', 'आ': 'a', 'इ': 'i', 'ई': 'i', 'उ': 'u', 'ऊ': 'u', 'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au',
+  'ा': 'a', 'ि': 'i', 'ी': 'i', 'ु': 'u', 'ू': 'u', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au',
+  'ं': 'n', '्': '',
+};
+
+export function transliterateDevanagari(str: string): string {
+  return str
+    .normalize('NFC')
+    .split('')
+    .map((ch) => (DEV_TO_ROMAN_MAP[ch] !== undefined ? DEV_TO_ROMAN_MAP[ch] : ch))
+    .join('');
+}
+
+export function stripHonorifics(str: string): string {
+  return str
+    .replace(/\b(ji|bhai|sir|sahab|saheb|seth|sethji|shri|shree|madam|bhaiya|जी|भाई|सर|साहब)\b/gi, '')
+    .trim();
+}
+
 export interface CustomerExtractionResult {
   customerName?: string;
   matchedCustomer?: Customer;
   caseMarker?: 'ko' | 'ne' | 'se' | 'ka' | 'none';
   isNew: boolean;
+  isAmbiguousCustomer?: boolean;
+  candidateNames?: string[];
 }
 
 export function extractCustomerName(
   rawText: string,
   knownCustomers: Customer[]
 ): CustomerExtractionResult {
-  const text = rawText.toLowerCase();
+  const normalizedRaw = stripHonorifics(rawText.normalize('NFC'));
+  const textLower = normalizedRaw.toLowerCase();
+  const textTransliterated = transliterateDevanagari(textLower);
 
-  // Search against known customers (longest first)
-  const sortedKnown = [...knownCustomers].sort((a, b) => b.name.length - a.name.length);
-  for (const cust of sortedKnown) {
-    const cName = cust.name.toLowerCase();
-    const cFirst = cName.split(' ')[0];
+  // 1. Search against known customers (checking aliases, full name, transliteration, and first name)
+  const candidateMatches: Customer[] = [];
 
-    // Check full name or first name if distinct
-    const nameRegex = new RegExp(`\\b${cName}\\b`, 'i');
-    const firstRegex = cFirst.length > 2 ? new RegExp(`\\b${cFirst}\\b`, 'i') : null;
+  for (const cust of knownCustomers) {
+    const cName = cust.name.toLowerCase().normalize('NFC');
+    const cTranslit = transliterateDevanagari(cName);
+    const cFirst = cName.split(/\s+/)[0];
+    const cFirstTranslit = transliterateDevanagari(cFirst);
 
-    if (nameRegex.test(text) || (firstRegex && firstRegex.test(text))) {
-      // Find following case marker
-      const matchedNameStr = nameRegex.test(text) ? cName : cFirst;
-      const markerMatch = text.match(new RegExp(`${matchedNameStr}\\s+(ko|ne|se|ka|ki|ke)\\b`, 'i'));
-      let marker: CustomerExtractionResult['caseMarker'] = 'none';
-      if (markerMatch) {
-        const m = markerMatch[1].toLowerCase();
-        if (m === 'ko') marker = 'ko';
-        else if (m === 'ne') marker = 'ne';
-        else if (m === 'se') marker = 'se';
-        else if (m === 'ka' || m === 'ki' || m === 'ke') marker = 'ka';
+    let isMatch = false;
+
+    // Check aliases
+    if (cust.aliases && cust.aliases.length > 0) {
+      for (const alias of cust.aliases) {
+        const aNorm = alias.toLowerCase().normalize('NFC');
+        const aRegex = new RegExp(`(?:^|\\s|[\\u0900-\\u097F])${aNorm}(?:$|\\s|[\\u0900-\\u097F]|\\b)`, 'i');
+        if (aRegex.test(textLower)) {
+          isMatch = true;
+          break;
+        }
       }
+    }
 
-      return {
-        customerName: cust.name,
-        matchedCustomer: cust,
-        caseMarker: marker,
-        isNew: false,
-      };
+    // Check full name in Roman or transliterated
+    if (!isMatch) {
+      if (
+        new RegExp(`\\b${cName}\\b`, 'i').test(textLower) ||
+        new RegExp(`\\b${cTranslit}\\b`, 'i').test(textTransliterated)
+      ) {
+        isMatch = true;
+      }
+    }
+
+    // Check first name if length > 2
+    if (!isMatch && cFirst.length > 2) {
+      if (
+        new RegExp(`\\b${cFirst}\\b`, 'i').test(textLower) ||
+        new RegExp(`\\b${cFirstTranslit}\\b`, 'i').test(textTransliterated)
+      ) {
+        isMatch = true;
+      }
+    }
+
+    if (isMatch) {
+      candidateMatches.push(cust);
     }
   }
 
-  // Extract using Hindi & English markers
+  // If multiple customers match, do not pick one! Return ambiguity
+  if (candidateMatches.length > 1) {
+    return {
+      isAmbiguousCustomer: true,
+      candidateNames: candidateMatches.map((c) => c.name),
+      isNew: false,
+      caseMarker: 'none',
+    };
+  }
+
+  if (candidateMatches.length === 1) {
+    const cust = candidateMatches[0];
+    // Find case marker directly after the customer name or alias in text
+    let marker: CustomerExtractionResult['caseMarker'] = 'none';
+    const cName = cust.name.toLowerCase().normalize('NFC');
+    const cFirst = cName.split(/\s+/)[0];
+    const allAliases = [cName, cFirst, ...(cust.aliases || []).map((a) => a.toLowerCase().normalize('NFC'))];
+
+    for (const alias of allAliases) {
+      const match = textLower.match(new RegExp(`(?:^|\\s|[\\u0900-\\u097F])${alias}\\s+(ko|ne|se|ka|ki|ke|को|ने|से|का|की|के)(?:$|\\s|[\\u0900-\\u097F]|\\b)`, 'i'));
+      if (match) {
+        const m = match[1].toLowerCase();
+        if (m === 'ko' || m === 'को') marker = 'ko';
+        else if (m === 'ne' || m === 'ने') marker = 'ne';
+        else if (m === 'se' || m === 'से') marker = 'se';
+        else if (m === 'ka' || m === 'ki' || m === 'ke' || m === 'का' || m === 'की' || m === 'के') marker = 'ka';
+        break;
+      }
+    }
+
+    return {
+      customerName: cust.name,
+      matchedCustomer: cust,
+      caseMarker: marker,
+      isNew: false,
+    };
+  }
+
+  // 2. Extract using Hindi & English grammatical markers
   const markerPatterns = [
-    { regex: /([a-zA-Z\u0900-\u097F]+(?:\s+[a-zA-Z\u0900-\u097F]+)?)\s+ko\b/i, marker: 'ko' as const },
-    { regex: /([a-zA-Z\u0900-\u097F]+(?:\s+[a-zA-Z\u0900-\u097F]+)?)\s+ne\b/i, marker: 'ne' as const },
-    { regex: /([a-zA-Z\u0900-\u097F]+(?:\s+[a-zA-Z\u0900-\u097F]+)?)\s+se\b/i, marker: 'se' as const },
-    { regex: /([a-zA-Z\u0900-\u097F]+(?:\s+[a-zA-Z\u0900-\u097F]+)?)\s+(?:ka|ki|ke)\b/i, marker: 'ka' as const },
+    { regex: /([a-zA-Z\u0900-\u097F]+(?:\s+[a-zA-Z\u0900-\u097F]+)?)\s+(?:ko|को)\b/i, marker: 'ko' as const },
+    { regex: /([a-zA-Z\u0900-\u097F]+(?:\s+[a-zA-Z\u0900-\u097F]+)?)\s+(?:ne|ने)\b/i, marker: 'ne' as const },
+    { regex: /([a-zA-Z\u0900-\u097F]+(?:\s+[a-zA-Z\u0900-\u097F]+)?)\s+(?:se|से)\b/i, marker: 'se' as const },
+    { regex: /([a-zA-Z\u0900-\u097F]+(?:\s+[a-zA-Z\u0900-\u097F]+)?)\s+(?:ka|ki|ke|का|की|के)\b/i, marker: 'ka' as const },
     { regex: /(?:udhaar\s+to|credit\s+to|to)\s+([a-zA-Z\u0900-\u097F]+)/i, marker: 'ko' as const },
     { regex: /(?:payment\s+from|received\s+from|from)\s+([a-zA-Z\u0900-\u097F]+)/i, marker: 'se' as const },
     { regex: /([a-zA-Z\u0900-\u097F]+)\s+(?:paid|gives|pays|returned|gave\s+back)\b/i, marker: 'ne' as const },
@@ -434,15 +518,15 @@ export function extractCustomerName(
     'mera', 'apna', 'karo', 'kar', 'do', 'diya', 'diye', 'rupaye', 'rupees', 'rs',
     'udhaar', 'jama', 'account', 'mein', 'show', 'dikhao', 'list', 'check', 'total',
     'bhai', 'ji', 'sir', 'madam', 'grahak', 'customer', 'shree', 'shri', 'haan', 'nahi',
-    'paid', 'payment', 'cash'
+    'paid', 'payment', 'cash', 'रुपये', 'रुपए', 'उधार', 'वापस'
   ]);
 
   for (const item of markerPatterns) {
-    const match = rawText.match(item.regex);
+    const match = normalizedRaw.match(item.regex);
     if (match && match[1]) {
       const candidate = match[1].trim();
       const firstWord = candidate.toLowerCase().split(' ')[0];
-      if (!stopWords.has(firstWord) && candidate.length > 2) {
+      if (!stopWords.has(firstWord) && candidate.length >= 2) {
         const formatted = candidate
           .split(' ')
           .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
@@ -645,23 +729,35 @@ export function parseSpeechIntent(
   }
 
   // Determine Direction (Credit vs Payment) using Case Markers and Verbs
-  const { customerName, matchedCustomer, caseMarker } = extractCustomerName(text, knownCustomers);
+  const customerResult = extractCustomerName(text, knownCustomers);
+  if (customerResult.isAmbiguousCustomer && customerResult.candidateNames) {
+    return {
+      intent: 'UNKNOWN',
+      rawText: text,
+      confidence: 0.3,
+      requiresConfirmation: false,
+      clarificationPrompt: `${customerResult.candidateNames.join(' ya ')}?`,
+      proposedReply: `Aap kiske liye entry karna chahte hain? ${customerResult.candidateNames.join(' ya ')}?`,
+    };
+  }
+
+  const { customerName, matchedCustomer, caseMarker } = customerResult;
   const amount = amountDetails.amount;
   const amountPaise = amountDetails.amountPaise;
 
   // Repayment indicators:
   // "X ne ... diye", "X ne ... wapas kiye", "X se ... mile", "X paid", "received from X", "returned", "gave back"
-  const isNeDiye = caseMarker === 'ne' && /(?:diye|diya|chuka|bhara|de\s*diye)/i.test(lower);
-  const isSeMile = caseMarker === 'se' && /(?:mile|mila|paaye|received)/i.test(lower);
-  const isEnglishPayment = /(?:paid|pays|received\s+from|gave\s+back|returned|payment\s+from)\b/i.test(lower);
-  const isExplicitPaymentWord = /(wapas|jama|lautaye|lautaya|chuka\s*diye|pay\s*kiya|payment)/i.test(lower);
+  const isNeDiye = caseMarker === 'ne' && /(?:diye|diya|chuka|bhara|de\s*diye|दिए|दिया|किए|किया)/i.test(lower);
+  const isSeMile = caseMarker === 'se' && /(?:mile|mila|paaye|received|मिले|मिला)/i.test(lower);
+  const isEnglishPayment = /\b(?:paid|pays|received\s+from|gave\s+back|returned|payment\s+from)\b/i.test(lower);
+  const isExplicitPaymentWord = /(?:wapas|jama|lautaye|lautaya|chuka|\bpay\b|\bpays\b|\bpaid\b|\bpayment\b|वापस|जमा|चुका|वापिस)/i.test(lower);
 
   const isPayment = isNeDiye || isSeMile || isEnglishPayment || isExplicitPaymentWord;
 
   // Credit indicators:
   // "X ko ... diye", "X ko ... udhaar", "credit to X", "add kar do"
-  const isKoDiye = caseMarker === 'ko' && /(?:diye|diya|de\s*do|de\s*diya)/i.test(lower);
-  const isExplicitCreditWord = /(udhaar|credit|add\s*kar\s*do|khate\s*mein\s*likh|likh\s*lo|likh\s*do)/i.test(lower);
+  const isKoDiye = caseMarker === 'ko' && /(?:diye|diya|de\s*do|de\s*diya|दिए|दिया)/i.test(lower);
+  const isExplicitCreditWord = /(udhaar|credit|add\s*kar\s*do|khate\s*mein\s*likh|likh\s*lo|likh\s*do|उधार)/i.test(lower);
 
   const isCredit = (isKoDiye || isExplicitCreditWord || (caseMarker === 'ko' && !isPayment)) && !isPayment;
 

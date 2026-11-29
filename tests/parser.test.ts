@@ -4,16 +4,16 @@ import { parseSpeechIntent } from '../lib/intent-parser';
 import { Customer } from '../lib/types';
 
 const seedCustomers: Customer[] = [
-  { id: '1', name: 'Rahul Sharma', balancePaise: 150000, createdAt: '', updatedAt: '' },
-  { id: '2', name: 'Ramesh Patel', balancePaise: 230000, createdAt: '', updatedAt: '' },
-  { id: '3', name: 'Priya Verma', balancePaise: 75000, createdAt: '', updatedAt: '' },
-  { id: '4', name: 'Amit Jain', balancePaise: 320000, createdAt: '', updatedAt: '' },
-  { id: '5', name: 'Suresh Gupta', balancePaise: 110000, createdAt: '', updatedAt: '' },
-  { id: '6', name: 'Sunita Devi', balancePaise: 45000, createdAt: '', updatedAt: '' },
-  { id: '7', name: 'Vikram Singh', balancePaise: 280000, createdAt: '', updatedAt: '' },
-  { id: '8', name: 'Pooja Mehra', balancePaise: 90000, createdAt: '', updatedAt: '' },
-  { id: '9', name: 'Deepak Chawla', balancePaise: 175000, createdAt: '', updatedAt: '' },
-  { id: '10', name: 'Neha Agarwal', balancePaise: 35000, createdAt: '', updatedAt: '' },
+  { id: '1', name: 'Rahul Sharma', aliases: ['राहुल', 'राहुल शर्मा', 'rahul'], balancePaise: 150000, createdAt: '', updatedAt: '' },
+  { id: '2', name: 'Ramesh Patel', aliases: ['रमेश', 'रमेश पटेल', 'ramesh'], balancePaise: 230000, createdAt: '', updatedAt: '' },
+  { id: '3', name: 'Priya Verma', aliases: ['प्रिया', 'प्रिया वर्मा', 'priya'], balancePaise: 75000, createdAt: '', updatedAt: '' },
+  { id: '4', name: 'Amit Jain', aliases: ['अमित', 'अमित जैन', 'amit'], balancePaise: 320000, createdAt: '', updatedAt: '' },
+  { id: '5', name: 'Suresh Gupta', aliases: ['सुरेश', 'सुरेश गुप्ता', 'suresh'], balancePaise: 110000, createdAt: '', updatedAt: '' },
+  { id: '6', name: 'Sunita Devi', aliases: ['सुनीता', 'सुनीता देवी', 'sunita'], balancePaise: 45000, createdAt: '', updatedAt: '' },
+  { id: '7', name: 'Vikram Singh', aliases: ['विक्रम', 'विक्रम सिंह', 'vikram'], balancePaise: 280000, createdAt: '', updatedAt: '' },
+  { id: '8', name: 'Pooja Mehra', aliases: ['पूजा', 'पूजा मेहरा', 'pooja', 'puja'], balancePaise: 90000, createdAt: '', updatedAt: '' },
+  { id: '9', name: 'Deepak Chawla', aliases: ['दीपक', 'दीपक चावला', 'deepak'], balancePaise: 175000, createdAt: '', updatedAt: '' },
+  { id: '10', name: 'Neha Agarwal', aliases: ['नेहा', 'नेहा अग्रवाल', 'neha'], balancePaise: 35000, createdAt: '', updatedAt: '' },
 ];
 
 describe('Stage 0: Intent & Number Parser Test Suite', () => {
@@ -195,6 +195,16 @@ describe('Stage 0: Intent & Number Parser Test Suite', () => {
     assert.strictEqual(res.intent, 'ADD_CREDIT');
     assert.strictEqual(res.customerName, 'Mohan');
     assert.strictEqual(res.amount, 400);
+  });
+
+  test('Multiple matching customers returns ambiguity question', () => {
+    const multiCustomers: Customer[] = [
+      ...seedCustomers,
+      { id: '11', name: 'Rahul Verma', balancePaise: 0, createdAt: '', updatedAt: '' },
+    ];
+    const res = parseSpeechIntent('Rahul ko 500 udhaar', multiCustomers);
+    assert.strictEqual(res.requiresConfirmation, false);
+    assert.ok(res.clarificationPrompt?.includes('Rahul Sharma ya Rahul Verma'));
   });
 
   describe('Confirmation-state cases', () => {
