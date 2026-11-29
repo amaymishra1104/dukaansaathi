@@ -236,4 +236,93 @@ describe('Stage 0: Intent & Number Parser Test Suite', () => {
       assert.notStrictEqual(res.intent, 'CONFIRM');
     });
   });
+
+  describe('Number-word safety and table-driven tests', () => {
+    test('"dus hazaar" produces 10000', () => {
+      const res = parseSpeechIntent('Rahul ko dus hazaar udhaar', seedCustomers);
+      assert.strictEqual(res.amount, 10000);
+      assert.strictEqual(res.intent, 'ADD_CREDIT');
+    });
+
+    test('"chaar sau" produces 400', () => {
+      const res = parseSpeechIntent('Rahul ko chaar sau udhaar', seedCustomers);
+      assert.strictEqual(res.amount, 400);
+      assert.strictEqual(res.intent, 'ADD_CREDIT');
+    });
+
+    test('"bis sau" produces 2000', () => {
+      const res = parseSpeechIntent('Rahul ko bis sau udhaar', seedCustomers);
+      assert.strictEqual(res.amount, 2000);
+      assert.strictEqual(res.intent, 'ADD_CREDIT');
+    });
+
+    test('Unrecognised word before multiplier returns clarifying question and no amount', () => {
+      const res1 = parseSpeechIntent('Rahul ko unknown sau udhaar', seedCustomers);
+      assert.ok(!res1.amount, 'Should not extract amount for unknown sau');
+      assert.strictEqual(res1.requiresConfirmation, false);
+      assert.ok(res1.clarificationPrompt);
+
+      const res2 = parseSpeechIntent('Rahul ko foobar hazaar udhaar', seedCustomers);
+      assert.ok(!res2.amount, 'Should not extract amount for foobar hazaar');
+      assert.strictEqual(res2.requiresConfirmation, false);
+      assert.ok(res2.clarificationPrompt);
+    });
+
+    test('Table-driven test over all 1-99 words x ["sau", "hazaar"]: exact amount or clarifying question, never wrong amount', () => {
+      const HINDI_WORDS_1_TO_99: Record<number, string[]> = {
+        1: ['ek'], 2: ['do'], 3: ['teen'], 4: ['chaar', 'char'], 5: ['paanch'],
+        6: ['chhe', 'chhah', 'che'], 7: ['saat'], 8: ['aath', 'aat'], 9: ['nau'], 10: ['das', 'dus'],
+        11: ['gyarah'], 12: ['barah', 'baarah'], 13: ['terah'], 14: ['chaudah'], 15: ['pandrah'],
+        16: ['solah'], 17: ['satrah'], 18: ['atharah'], 19: ['unnis'], 20: ['bees', 'bis'],
+        21: ['ikkis'], 22: ['bais'], 23: ['teis'], 24: ['chaubis'], 25: ['pachis', 'pachees', 'pachchis'],
+        26: ['chabbis'], 27: ['sattais'], 28: ['athais'], 29: ['untis'], 30: ['tees', 'tis'],
+        31: ['iktis'], 32: ['battis'], 33: ['tentis'], 34: ['chautis'], 35: ['paintis'],
+        36: ['chattis'], 37: ['saintis'], 38: ['adhtis'], 39: ['untalis'], 40: ['chalis', 'chaalis'],
+        41: ['iktalis'], 42: ['bayalis'], 43: ['tetalis'], 44: ['chaualis'], 45: ['paintalis'],
+        46: ['chhiyalis'], 47: ['saintalis'], 48: ['adhtalis'], 49: ['unchas'], 50: ['pachas', 'pachaas'],
+        51: ['ikyawan'], 52: ['bawan'], 53: ['tirpan'], 54: ['chaunwan'], 55: ['pachpan'],
+        56: ['chhappan'], 57: ['sattawan'], 58: ['athaunwan'], 59: ['unsath'], 60: ['saath'],
+        61: ['iksath'], 62: ['basath'], 63: ['tirsath'], 64: ['chausath'], 65: ['painsath'],
+        66: ['chiyasath'], 67: ['sadsath'], 68: ['arhsath'], 69: ['unhattar'], 70: ['sattar'],
+        71: ['ikhattar'], 72: ['bahattar'], 73: ['tihattar'], 74: ['chauhattar'], 75: ['pachhattar'],
+        76: ['chhihattar'], 77: ['satattar'], 78: ['athattar'], 79: ['unasi'], 80: ['assi'],
+        81: ['ikyasi'], 82: ['bayasi'], 83: ['tirasi'], 84: ['chaurasi'], 85: ['pachasi'],
+        86: ['chhiyasi'], 87: ['sattasi'], 88: ['athasi'], 89: ['nawasi'], 90: ['nabbe'],
+        91: ['ikyanwe'], 92: ['banwe'], 93: ['tiranwe'], 94: ['chauranwe'], 95: ['pachanwe'],
+        96: ['chhiyanwe'], 97: ['sattanwe'], 98: ['athanwe'], 99: ['ninyanwe'],
+      };
+
+      const multipliers: Array<{ word: string; factor: number }> = [
+        { word: 'sau', factor: 100 },
+        { word: 'hazaar', factor: 1000 },
+      ];
+
+      let countTested = 0;
+      for (let n = 1; n <= 99; n++) {
+        const variants = HINDI_WORDS_1_TO_99[n] || [];
+        for (const word of variants) {
+          for (const mult of multipliers) {
+            countTested++;
+            const expectedAmount = n * mult.factor;
+            const phrase = `Rahul ko ${word} ${mult.word} udhaar de do`;
+            const res = parseSpeechIntent(phrase, seedCustomers);
+
+            // Must produce the exact amount OR a clarifying question; NEVER a different amount
+            if (res.amount !== null && res.amount !== undefined) {
+              assert.strictEqual(
+                res.amount,
+                expectedAmount,
+                `For phrase "${phrase}", got amount ${res.amount}, expected ${expectedAmount}`
+              );
+              assert.strictEqual(res.intent, 'ADD_CREDIT');
+            } else {
+              assert.strictEqual(res.requiresConfirmation, false);
+              assert.ok(res.clarificationPrompt);
+            }
+          }
+        }
+      }
+      assert.ok(countTested >= 198, `Tested at least 198 combinations (actual: ${countTested})`);
+    });
+  });
 });

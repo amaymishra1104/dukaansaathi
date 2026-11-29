@@ -13,77 +13,77 @@ const BASE_NUMBER_WORDS: Record<string, number> = {
   'ek': 1, 'one': 1, 'एक': 1,
   'do': 2, 'two': 2, 'दो': 2,
   'teen': 3, 'tin': 3, 'three': 3, 'तीन': 3,
-  'char': 4, 'four': 4, 'चार': 4,
+  'chaar': 4, 'char': 4, 'four': 4, 'चार': 4,
   'paanch': 5, 'panch': 5, 'five': 5, 'पांच': 5, 'पाँच': 5,
-  'che': 6, 'chhe': 6, 'chhah': 6, 'six': 6, 'छह': 6, 'छः': 6,
-  'saat': 7, 'seven': 7, 'सात': 7,
-  'aath': 8, 'eight': 8, 'आठ': 8,
-  'nau': 9, 'nine': 9, 'नौ': 9,
+  'chhe': 6, 'chheh': 6, 'chhah': 6, 'che': 6, 'six': 6, 'छह': 6, 'छः': 6, 'छ': 6,
+  'saat': 7, 'sat': 7, 'seven': 7, 'सात': 7,
+  'aath': 8, 'aat': 8, 'ath': 8, 'eight': 8, 'आठ': 8,
+  'nau': 9, 'no': 9, 'nine': 9, 'नौ': 9,
   // 10-19
-  'das': 10, 'ten': 10, 'दस': 10,
-  'gyarah': 11, 'eleven': 11, 'ग्यारह': 11,
-  'barah': 12, 'twelve': 12, 'बारह': 12,
-  'terah': 13, 'thirteen': 13, 'तेरह': 13,
-  'chaudah': 14, 'fourteen': 14, 'चौदह': 14,
-  'pandrah': 15, 'fifteen': 15, 'पंद्रह': 15, 'पन्द्रह': 15,
-  'solah': 16, 'sixteen': 16, 'सोलह': 16,
-  'satrah': 17, 'seventeen': 17, 'सत्रह': 17,
-  'atharah': 18, 'eighteen': 18, 'अठारह': 18,
-  'unnis': 19, 'nineteen': 19, 'उन्नीस': 19,
+  'das': 10, 'dus': 10, 'ten': 10, 'दस': 10,
+  'gyarah': 11, 'gyara': 11, 'eleven': 11, 'ग्यारह': 11,
+  'barah': 12, 'baarah': 12, 'bara': 12, 'twelve': 12, 'बारह': 12,
+  'terah': 13, 'tera': 13, 'thirteen': 13, 'तेरह': 13,
+  'chaudah': 14, 'choudah': 14, 'chauda': 14, 'fourteen': 14, 'चौदह': 14,
+  'pandrah': 15, 'pandra': 15, 'fifteen': 15, 'पंद्रह': 15, 'पन्द्रह': 15,
+  'solah': 16, 'sola': 16, 'sixteen': 16, 'सोलह': 16,
+  'satrah': 17, 'satra': 17, 'seventeen': 17, 'सत्रह': 17,
+  'atharah': 18, 'athara': 18, 'eighteen': 18, 'अठारह': 18,
+  'unnis': 19, 'unnees': 19, 'nineteen': 19, 'उन्नीस': 19,
   // 20-29
-  'bees': 20, 'twenty': 20, 'बीस': 20,
-  'ikkis': 21, 'इक्कीस': 21,
-  'bais': 22, 'बाईस': 22,
-  'teis': 23, 'तेईस': 23,
-  'chaubis': 24, 'चौबीस': 24,
-  'pachees': 25, 'pachis': 25, 'पच्चीस': 25, 'पचीस': 25,
-  'chabbis': 26, 'छब्बीस': 26,
-  'sattais': 27, 'सत्ताईस': 27,
-  'athais': 28, 'अट्ठाईस': 28,
-  'untis': 29, 'उनतीस': 29,
+  'bees': 20, 'bis': 20, 'twenty': 20, 'बीस': 20,
+  'ikkis': 21, 'ikkees': 21, 'इक्कीस': 21,
+  'bais': 22, 'baees': 22, 'बाईस': 22,
+  'teis': 23, 'teees': 23, 'तेईस': 23,
+  'chaubis': 24, 'chaubees': 24, 'चौबीस': 24,
+  'pachees': 25, 'pachis': 25, 'pachchis': 25, 'पच्चीस': 25, 'पचीस': 25,
+  'chabbis': 26, 'chhabees': 26, 'छब्बीस': 26,
+  'sattais': 27, 'sattaees': 27, 'सत्ताईस': 27,
+  'athais': 28, 'athaees': 28, 'अट्ठाईस': 28,
+  'untis': 29, 'untees': 29, 'उनतीस': 29,
   // 30-39
-  'tees': 30, 'thirty': 30, 'तीस': 30,
-  'iktis': 31, 'इकत्तीस': 31,
-  'battis': 32, 'बत्तीस': 32,
-  'tentis': 33, 'तैंतीस': 33,
-  'chautis': 34, 'चौंतीस': 34,
-  'paintis': 35, 'पैंतीस': 35,
-  'chattis': 36, 'छत्तीस': 36,
-  'saintis': 37, 'सैंतीस': 37,
-  'adhtis': 38, 'अड़तीस': 38,
-  'untalis': 39, 'unchalis': 39, 'उनतालीस': 39,
+  'tees': 30, 'tis': 30, 'thirty': 30, 'तीस': 30,
+  'iktis': 31, 'ikatees': 31, 'इकत्तीस': 31, 'इकतीस': 31,
+  'battis': 32, 'battees': 32, 'बत्तीस': 32,
+  'tentis': 33, 'tentees': 33, 'taintis': 33, 'तैंतीस': 33,
+  'chautis': 34, 'chautees': 34, 'चौंतीस': 34,
+  'paintis': 35, 'paintees': 35, 'पैंतीस': 35,
+  'chattis': 36, 'chhattees': 36, 'छत्तीस': 36,
+  'saintis': 37, 'saintees': 37, 'सैंतीस': 37,
+  'adhtis': 38, 'adhtees': 38, 'अड़तीस': 38,
+  'untalis': 39, 'unchalis': 39, 'untalees': 39, 'उनतालीस': 39, 'उनचालीस': 39,
   // 40-49
-  'chalis': 40, 'forty': 40, 'चालीस': 40,
-  'iktalis': 41, 'इकतालीस': 41,
-  'bayalis': 42, 'बयालीस': 42,
-  'tetalis': 43, 'तैंतालीस': 43,
-  'chaualis': 44, 'चौवालीस': 44,
-  'paintalis': 45, 'पैंतालीस': 45,
-  'chhiyalis': 46, 'छियालीस': 46,
-  'saintalis': 47, 'सैंतालीस': 47,
-  'adhtalis': 48, 'अड़तालीस': 48,
-  'unchas': 49, 'उनचास': 49,
+  'chalis': 40, 'chaalis': 40, 'forty': 40, 'चालीस': 40,
+  'iktalis': 41, 'iktalees': 41, 'इकतालीस': 41,
+  'bayalis': 42, 'bayalees': 42, 'बयालीस': 42,
+  'tetalis': 43, 'tentalees': 43, 'taitalis': 43, 'तैंतालीस': 43,
+  'chaualis': 44, 'chawalees': 44, 'chauwanlees': 44, 'चौवालीस': 44,
+  'paintalis': 45, 'paintalees': 45, 'पैंतालीस': 45,
+  'chhiyalis': 46, 'chhiyalees': 46, 'छियालीस': 46,
+  'saintalis': 47, 'saintalees': 47, 'सैंतालीस': 47,
+  'adhtalis': 48, 'adhtalees': 48, 'अड़तालीस': 48,
+  'unchas': 49, 'unchaas': 49, 'उनचास': 49,
   // 50-59
-  'pachas': 50, 'fifty': 50, 'पचास': 50,
+  'pachas': 50, 'pachaas': 50, 'fifty': 50, 'पचास': 50,
   'ikyawan': 51, 'इक्यावन': 51,
-  'bawan': 52, 'बावन': 52,
-  'tirpan': 53, 'तिरेपन': 53,
-  'chaunwan': 54, 'चौवन': 54,
+  'bawan': 52, 'baawan': 52, 'बावन': 52,
+  'tirpan': 53, 'तिरेपन': 53, 'तिर्पण': 53,
+  'chaunwan': 54, 'chauwan': 54, 'चौवन': 54,
   'pachpan': 55, 'पचपन': 55,
   'chhappan': 56, 'छप्पन': 56,
   'sattawan': 57, 'सत्तावन': 57,
-  'athaunwan': 58, 'अट्ठावन': 58,
+  'athaunwan': 58, 'athawan': 58, 'अट्ठावन': 58,
   'unsath': 59, 'उनसठ': 59,
   // 60-69
-  'saath': 60, 'sixty': 60, 'साठ': 60,
+  'saath': 60, 'sathe': 60, 'sixty': 60, 'साठ': 60,
   'iksath': 61, 'इकसठ': 61,
-  'basath': 62, 'बासठ': 62,
+  'basath': 62, 'baasath': 62, 'बासठ': 62,
   'tirsath': 63, 'तिरसठ': 63,
   'chausath': 64, 'चौसठ': 64,
   'painsath': 65, 'पैंसठ': 65,
-  'chiyasath': 66, 'छियासठ': 66,
-  'sadsath': 67, 'सड़सठ': 67,
-  'arhsath': 68, 'अड़सठ': 68,
+  'chiyasath': 66, 'chhiyasath': 66, 'छियासठ': 66,
+  'sadsath': 67, 'sarsath': 67, 'सड़सठ': 67,
+  'arhsath': 68, 'adhsath': 68, 'अड़सठ': 68,
   'unhattar': 69, 'उनहत्तर': 69,
   // 70-79
   'sattar': 70, 'seventy': 70, 'सत्तर': 70,
@@ -93,31 +93,31 @@ const BASE_NUMBER_WORDS: Record<string, number> = {
   'chauhattar': 74, 'चौहत्तर': 74,
   'pachhattar': 75, 'पचहत्तर': 75,
   'chhihattar': 76, 'छिहत्तर': 76,
-  'satattar': 77, 'सतहत्तर': 77,
-  'athattar': 78, 'अठहत्तर': 78,
-  'unasi': 79, 'unassi': 79, 'उन्यासी': 79,
+  'satattar': 77, 'sathattar': 77, 'सतहत्तर': 77,
+  'athattar': 78, 'athahattar': 78, 'अठहत्तर': 78,
+  'unasi': 79, 'unassi': 79, 'उन्यासी': 79, 'उनासी': 79,
   // 80-89
   'assi': 80, 'eighty': 80, 'अस्सी': 80,
   'ikyasi': 81, 'इक्यासी': 81,
-  'bayasi': 82, 'बयासी': 82,
+  'bayasi': 82, 'byasi': 82, 'बयासी': 82,
   'tirasi': 83, 'तिरासी': 83,
   'chaurasi': 84, 'चौरासी': 84,
   'pachasi': 85, 'पचासी': 85,
   'chhiyasi': 86, 'छियासी': 86,
-  'sattasi': 87, 'सत्तासी': 87,
-  'athasi': 88, 'अट्ठासी': 88,
+  'sattasi': 87, 'satasi': 87, 'सत्तासी': 87,
+  'athasi': 88, 'athhasi': 88, 'अट्ठासी': 88,
   'nawasi': 89, 'नवासी': 89,
   // 90-99
   'nabbe': 90, 'ninety': 90, 'नब्बे': 90,
-  'ikyanwe': 91, 'इक्यानवे': 91,
-  'banwe': 92, 'बानवे': 92,
-  'tiranwe': 93, 'तिरानवे': 93,
-  'chauranwe': 94, 'चौरानवे': 94,
-  'pachanwe': 95, 'पचानवे': 95,
-  'chhiyanwe': 96, 'छियानवे': 96,
-  'sattanwe': 97, 'सत्तानवे': 97,
-  'athanwe': 98, 'अट्ठानवे': 98,
-  'ninyanwe': 99, 'निन्यानवे': 99,
+  'ikyanwe': 91, 'ikyanve': 91, 'इक्यानवे': 91,
+  'banwe': 92, 'baanve': 92, 'बानवे': 92,
+  'tiranwe': 93, 'tiranve': 93, 'तिरानवे': 93,
+  'chauranwe': 94, 'chauranve': 94, 'चौरानवे': 94,
+  'pachanwe': 95, 'pachanve': 95, 'पचानवे': 95,
+  'chhiyanwe': 96, 'chhiyanve': 96, 'छियानवे': 96,
+  'sattanwe': 97, 'santanve': 97, 'सत्तानवे': 97,
+  'athanwe': 98, 'anthanve': 98, 'अट्ठानवे': 98,
+  'ninyanwe': 99, 'ninyanve': 99, 'निन्यानवे': 99,
 };
 
 // Multipliers
@@ -170,6 +170,17 @@ function isNumberToken(tokens: string[], index: number): boolean {
     MULTIPLIERS[t] !== undefined ||
     FRACTIONS[t] !== undefined ||
     t === 'saadhe' || t === 'sadhe' || t === 'साढ़े'
+  );
+}
+
+function isValidPreMultiplierToken(tokens: string[], index: number): boolean {
+  if (index < 0) return false;
+  const t = tokens[index].toLowerCase();
+  return (
+    /^\d+(\.\d+)?$/.test(t) ||
+    /^\d+k$/i.test(t) ||
+    BASE_NUMBER_WORDS[t] !== undefined ||
+    FRACTIONS[t] !== undefined
   );
 }
 
@@ -253,10 +264,10 @@ function parseTokenSpan(tokens: string[]): number | null {
       hasValid = true;
       const mult = MULTIPLIERS[raw];
       if (currentGroup === 0) {
-        currentGroup = mult;
-      } else {
-        currentGroup = currentGroup * mult;
+        // Multiplier without preceding count must not assume 1
+        return null;
       }
+      currentGroup = currentGroup * mult;
       total += currentGroup;
       currentGroup = 0;
       i++;
@@ -283,6 +294,23 @@ export function extractAmountsDetails(text: string): AmountDetailsResult {
   const norm = normalizeDevanagariAndPunct(text);
   const clean = norm.replace(/[₹,?!]/g, ' ');
   const rawTokens = clean.split(/\s+/).filter(Boolean);
+
+  // Safety rule: if a multiplier word is present and the token immediately before it is not a recognised number,
+  // return a clarifying question and no amount.
+  for (let i = 0; i < rawTokens.length; i++) {
+    const tokLower = rawTokens[i].toLowerCase();
+    if (MULTIPLIERS[tokLower] !== undefined) {
+      if (i === 0 || !isValidPreMultiplierToken(rawTokens, i - 1)) {
+        return {
+          amount: null,
+          amountPaise: null,
+          isAmbiguous: false,
+          isRejected: true,
+          rejectPrompt: 'Kripya poori rashi batayein (kitne sau ya hazaar rupaye?).',
+        };
+      }
+    }
+  }
 
   const spans: string[][] = [];
   let currentSpan: string[] = [];
