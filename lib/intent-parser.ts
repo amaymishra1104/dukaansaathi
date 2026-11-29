@@ -372,6 +372,75 @@ export function extractNumberFromSpeech(text: string): number | null {
   return details.amount;
 }
 
+// Convert numbers to Hindi phonetic words for natural voice readout
+export function numberToHindiWords(amount: number): string {
+  if (!amount || isNaN(amount)) return 'shunya';
+  const integerPart = Math.floor(amount);
+  const decimalPart = Math.round((amount - integerPart) * 100);
+
+  const units: Record<number, string> = {
+    0: 'shunya', 1: 'ek', 2: 'do', 3: 'teen', 4: 'chaar', 5: 'paanch',
+    6: 'chheh', 7: 'saat', 8: 'aath', 9: 'nau', 10: 'das',
+    11: 'gyarah', 12: 'barah', 13: 'terah', 14: 'chaudah', 15: 'pandrah',
+    16: 'solah', 17: 'satrah', 18: 'atharah', 19: 'unnis', 20: 'bees',
+    21: 'ikkees', 22: 'baees', 23: 'teis', 24: 'chaubees', 25: 'pachees',
+    26: 'chhabees', 27: 'sattaees', 28: 'athaees', 29: 'untees', 30: 'tees',
+    31: 'ikatees', 32: 'battees', 33: 'tentees', 34: 'chautees', 35: 'paintees',
+    36: 'chhattees', 37: 'saintees', 38: 'adhtees', 39: 'untalees', 40: 'chalees',
+    41: 'iktalees', 42: 'bayalees', 43: 'tentalees', 44: 'chawalees', 45: 'paintalees',
+    46: 'chhiyalees', 47: 'saintalees', 48: 'adhtalees', 49: 'unchaas', 50: 'pachas',
+    51: 'ikyawan', 52: 'baawan', 53: 'tirpan', 54: 'chauwan', 55: 'pachpan',
+    56: 'chhappan', 57: 'sattawan', 58: 'athawan', 59: 'unsath', 60: 'saath',
+    61: 'iksath', 62: 'baasath', 63: 'tirsath', 64: 'chausath', 65: 'painsath',
+    66: 'chhiyasath', 67: 'sarsath', 68: 'adhsath', 69: 'unhattar', 70: 'sattar',
+    71: 'ikhattar', 72: 'bahattar', 73: 'tihattar', 74: 'chauhattar', 75: 'pachhattar',
+    76: 'chhihattar', 77: 'sathattar', 78: 'athahattar', 79: 'unasi', 80: 'assi',
+    81: 'ikyasi', 82: 'byasi', 83: 'tirasi', 84: 'chaurasi', 85: 'pachasi',
+    86: 'chhiyasi', 87: 'satasi', 88: 'athasi', 89: 'nawasi', 90: 'nabbe',
+    91: 'ikyanve', 92: 'baanve', 93: 'tiranve', 94: 'chauranve', 95: 'pachanve',
+    96: 'chhiyanve', 97: 'santanve', 98: 'anthanve', 99: 'ninyanve',
+  };
+
+  const convertTwoDigits = (n: number): string => {
+    return units[n] || String(n);
+  };
+
+  const parts: string[] = [];
+  let rem = integerPart;
+
+  if (rem >= 10000000) {
+    const cr = Math.floor(rem / 10000000);
+    parts.push(`${convertTwoDigits(cr)} crore`);
+    rem %= 10000000;
+  }
+  if (rem >= 100000) {
+    const lk = Math.floor(rem / 100000);
+    parts.push(`${convertTwoDigits(lk)} lakh`);
+    rem %= 100000;
+  }
+  if (rem >= 1000) {
+    const th = Math.floor(rem / 1000);
+    parts.push(`${convertTwoDigits(th)} hazaar`);
+    rem %= 1000;
+  }
+  if (rem >= 100) {
+    const hu = Math.floor(rem / 100);
+    parts.push(`${convertTwoDigits(hu)} sau`);
+    rem %= 100;
+  }
+  if (rem > 0) {
+    parts.push(convertTwoDigits(rem));
+  }
+
+  let result = parts.length > 0 ? parts.join(' ') : 'shunya';
+
+  if (decimalPart > 0) {
+    result += ` point ${convertTwoDigits(decimalPart)}`;
+  }
+
+  return result;
+}
+
 const DEV_TO_ROMAN_MAP: Record<string, string> = {
   'क': 'k', 'ख': 'kh', 'ग': 'g', 'घ': 'gh', 'ङ': 'ng',
   'च': 'ch', 'छ': 'chh', 'ज': 'j', 'झ': 'jh', 'ञ': 'ny',
@@ -597,6 +666,7 @@ export function parseSpeechIntent(
       /^(?:amount|change\s+to\s+)?(?:nahi\s+)?(?:[a-zA-Z\d\s]+)\s+(?:kar\s*do|karo)$/i.test(lower));
 
   if (isUpdateAmount && amountDetails.amount) {
+    const hindiWords = numberToHindiWords(amountDetails.amount);
     return {
       intent: 'UPDATE_AMOUNT',
       amount: amountDetails.amount,
@@ -604,7 +674,7 @@ export function parseSpeechIntent(
       rawText: text,
       confidence: 0.95,
       requiresConfirmation: true,
-      proposedReply: `Amount badal kar ₹${amountDetails.amount.toLocaleString('en-IN')} kar doon?`,
+      proposedReply: `Amount badal kar ${hindiWords} rupaye (${amountDetails.amount.toLocaleString('en-IN')}) kar doon?`,
     };
   }
 
@@ -798,6 +868,7 @@ export function parseSpeechIntent(
     }
 
     const cName = matchedCustomer?.name || customerName!;
+    const hindiWords = numberToHindiWords(amount);
     return {
       intent: 'RECORD_PAYMENT',
       customerName: cName,
@@ -807,7 +878,7 @@ export function parseSpeechIntent(
       rawText: text,
       confidence,
       requiresConfirmation: true,
-      proposedReply: `${cName} ne ₹${amount.toLocaleString('en-IN')} jama kiye hain. Kya unke account mein entry save kar doon?`,
+      proposedReply: `${cName} ne ${hindiWords} rupaye (${amount.toLocaleString('en-IN')}) jama kiye hain. Kya unke account mein entry save kar doon?`,
     };
   }
 
@@ -841,6 +912,7 @@ export function parseSpeechIntent(
     }
 
     const cName = matchedCustomer?.name || customerName!;
+    const hindiWords = numberToHindiWords(amount);
     return {
       intent: 'ADD_CREDIT',
       customerName: cName,
@@ -850,7 +922,7 @@ export function parseSpeechIntent(
       rawText: text,
       confidence,
       requiresConfirmation: true,
-      proposedReply: `${cName} ke account mein ₹${amount.toLocaleString('en-IN')} udhaar add kar doon?`,
+      proposedReply: `${cName} ke account mein ${hindiWords} rupaye (${amount.toLocaleString('en-IN')}) udhaar add kar doon?`,
     };
   }
 

@@ -18,37 +18,62 @@ export function speakText(
     return;
   }
 
-  try {
-    window.speechSynthesis.cancel(); // Stop any pending speech
+  const runSpeak = () => {
+    try {
+      window.speechSynthesis.cancel(); // Stop any pending speech
 
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = 0.95;
-    utterance.pitch = 1.0;
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = 0.95;
+      utterance.pitch = 1.0;
 
-    const voices = window.speechSynthesis.getVoices();
-    // Prefer Indian Hindi voice, then Indian English voice
-    const indianVoice = voices.find(
-      (v) =>
-        v.lang.startsWith('hi') ||
-        v.lang === 'hi-IN' ||
-        (v.lang.includes('IN') && language !== 'en-IN')
-    ) || voices.find((v) => v.lang === 'en-IN');
+      const voices = window.speechSynthesis.getVoices();
+      // Prefer Indian Hindi voice, then Indian English voice
+      const indianVoice =
+        voices.find(
+          (v) =>
+            v.lang.startsWith('hi') ||
+            v.lang === 'hi-IN' ||
+            (v.lang.includes('IN') && language !== 'en-IN')
+        ) || voices.find((v) => v.lang === 'en-IN');
 
-    if (indianVoice) {
-      utterance.voice = indianVoice;
+      if (indianVoice) {
+        utterance.voice = indianVoice;
+      }
+
+      utterance.lang = language === 'en-IN' ? 'en-IN' : 'hi-IN';
+
+      if (onEnd) {
+        utterance.onend = () => onEnd();
+        utterance.onerror = () => onEnd();
+      }
+
+      window.speechSynthesis.speak(utterance);
+    } catch (err) {
+      console.warn('Speech synthesis error:', err);
+      if (onEnd) onEnd();
     }
+  };
 
-    utterance.lang = language === 'en-IN' ? 'en-IN' : 'hi-IN';
-
-    if (onEnd) {
-      utterance.onend = () => onEnd();
-      utterance.onerror = () => onEnd();
-    }
-
-    window.speechSynthesis.speak(utterance);
-  } catch (err) {
-    console.warn('Speech synthesis error:', err);
-    if (onEnd) onEnd();
+  const initialVoices = window.speechSynthesis.getVoices();
+  if (initialVoices.length === 0) {
+    let fired = false;
+    const onVoicesChanged = () => {
+      if (fired) return;
+      fired = true;
+      window.speechSynthesis.removeEventListener('voiceschanged', onVoicesChanged);
+      runSpeak();
+    };
+    window.speechSynthesis.addEventListener('voiceschanged', onVoicesChanged);
+    // Fallback if voiceschanged never fires within 300ms
+    setTimeout(() => {
+      if (!fired) {
+        fired = true;
+        window.speechSynthesis.removeEventListener('voiceschanged', onVoicesChanged);
+        runSpeak();
+      }
+    }, 300);
+  } else {
+    runSpeak();
   }
 }
 

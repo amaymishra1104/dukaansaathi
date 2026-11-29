@@ -22,7 +22,7 @@ import {
   PendingConfirmation,
   ShopSettings,
 } from '@/lib/types';
-import { parseSpeechIntent } from '@/lib/intent-parser';
+import { parseSpeechIntent, numberToHindiWords } from '@/lib/intent-parser';
 import { speakText, stopSpeaking, getSpeechRecognitionConstructor } from '@/lib/speech';
 import { soundBox } from '@/lib/audio-chimes';
 
@@ -75,10 +75,22 @@ export function VoiceController({
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const recognitionRef = useRef<any>(null);
+  const startListeningRef = useRef<() => void>(() => {});
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const voiceStateRef = useRef<AssistantVoiceState>(voiceState);
+  const pendingConfirmationRef = useRef<PendingConfirmation | null>(pendingConfirmation);
+
+  useEffect(() => {
+    voiceStateRef.current = voiceState;
+  }, [voiceState]);
+
+  useEffect(() => {
+    pendingConfirmationRef.current = pendingConfirmation;
+  }, [pendingConfirmation]);
 
   const updateState = useCallback(
     (newState: AssistantVoiceState) => {
+      voiceStateRef.current = newState;
       setVoiceState(newState);
       if (onVoiceStateChange) onVoiceStateChange(newState);
     },
@@ -102,7 +114,8 @@ export function VoiceController({
     (
       text: string,
       type: VoiceMessage['type'] = 'normal',
-      autoSpeak = true
+      autoSpeak = true,
+      onSpeakEnd?: () => void
     ) => {
       setConversation((prev) => [
         ...prev,
@@ -119,7 +132,12 @@ export function VoiceController({
         setIsSpeakingResponse(true);
         speakText(text, settings.preferredLanguage, () => {
           setIsSpeakingResponse(false);
+          if (onSpeakEnd) {
+            onSpeakEnd();
+          }
         });
+      } else if (onSpeakEnd) {
+        onSpeakEnd();
       }
     },
     [settings.preferredLanguage]
@@ -157,7 +175,7 @@ export function VoiceController({
           soundBox.play('success');
           await onExecuteConfirmedTransaction(pendingConfirmation);
           const reply = `Ho gaya! ${pendingConfirmation.customerName} ke account mein entry save ho gayi hai.`;
-          addAssistantMessage(reply, 'success');
+          addAssistantMessage(reply, 'success', false);
           setTimeout(() => updateState('ready'), 2500);
           return;
         }
@@ -185,9 +203,16 @@ export function VoiceController({
           };
           onInitiateConfirmation(updatedPending);
           updateState('awaiting_confirmation');
+          const hindiWords = numberToHindiWords(parsed.amount);
           addAssistantMessage(
-            `Amount badal kar ₹${parsed.amount.toLocaleString('en-IN')} kar diya hai. Save kar doon?`,
-            'confirmation'
+            `Amount badal kar ${hindiWords} rupaye (${parsed.amount.toLocaleString('en-IN')}) kar diya hai. Save kar doon?`,
+            'confirmation',
+            true,
+            () => {
+              if (pendingConfirmationRef.current) {
+                startListeningRef.current();
+              }
+            }
           );
           return;
         }
@@ -237,12 +262,17 @@ export function VoiceController({
           updateState('awaiting_confirmation');
           soundBox.play('click');
 
+          const hindiWords = numberToHindiWords(parsed.amount);
           const confirmPrompt =
             parsed.intent === 'ADD_CREDIT'
-              ? `${parsed.customerName} ke account mein ₹${parsed.amount.toLocaleString('en-IN')} udhaar add kar doon?`
-              : `${parsed.customerName} ne ₹${parsed.amount.toLocaleString('en-IN')} jama kiye hain. Save kar doon?`;
+              ? `${parsed.customerName} ke account mein ${hindiWords} rupaye (${parsed.amount.toLocaleString('en-IN')}) udhaar add kar doon?`
+              : `${parsed.customerName} ne ${hindiWords} rupaye (${parsed.amount.toLocaleString('en-IN')}) jama kiye hain. Save kar doon?`;
 
-          addAssistantMessage(confirmPrompt, 'confirmation');
+          addAssistantMessage(confirmPrompt, 'confirmation', true, () => {
+            if (pendingConfirmationRef.current) {
+              startListeningRef.current();
+            }
+          });
           break;
         }
 
@@ -349,7 +379,7 @@ export function VoiceController({
       const recognition = new (SpeechConstructor as any)();
       recognition.continuous = false;
       recognition.interimResults = true;
-      recognition.maxAlternatives = 1;
+      recognition.maxAlternatives = 3;
 
       // Set speech recognition language based on settings
       if (settings.preferredLanguage === 'hi-IN') {
@@ -376,9 +406,27 @@ export function VoiceController({
         for (let i = event.resultIndex; i < event.results.length; ++i) {
           const item = event.results[i];
           if (item.isFinal) {
-            final += item[0].transcript;
+            let chosenTranscript = item[0]?.transcript || '';
+            // If multiple alternatives exist, pick candidate that produces a confident actionable intent
+            if (item.length > 1) {
+              for (let a = 0; a < item.length; a++) {
+                const altText = item[a]?.transcript?.trim();
+                if (!altText) continue;
+                const candidateParsed = parseSpeechIntent(altText, customers);
+                if (
+                  candidateParsed.intent === 'CONFIRM' ||
+                  candidateParsed.intent === 'CANCEL' ||
+                  candidateParsed.intent === 'UPDATE_AMOUNT' ||
+                  (candidateParsed.amount && candidateParsed.customerName)
+                ) {
+                  chosenTranscript = altText;
+                  break;
+                }
+              }
+            }
+            final += chosenTranscript;
           } else {
-            interim += item[0].transcript;
+            interim += item[0]?.transcript || '';
           }
         }
 
@@ -401,26 +449,51 @@ export function VoiceController({
           setPermissionError(
             'Microphone access blocked hai. Browser URL bar ke paas lock icon par click karke mic allow karein.'
           );
+          if (pendingConfirmationRef.current) {
+            updateState('awaiting_confirmation');
+          } else {
+            updateState('ready');
+          }
         } else if (event.error === 'no-speech') {
-          addAssistantMessage('Koi aawaz nahi suni gayi. Kripya dobara boliye.', 'clarification', false);
+          if (pendingConfirmationRef.current) {
+            // Stay in awaiting_confirmation, leave visual modal open
+            updateState('awaiting_confirmation');
+          } else {
+            addAssistantMessage('Koi aawaz nahi suni gayi. Kripya dobara boliye.', 'clarification', false);
+            updateState('ready');
+          }
         } else {
-          addAssistantMessage('Thoda shor hai. Kripya ek baar phir se boliye.', 'clarification', false);
+          if (pendingConfirmationRef.current) {
+            updateState('awaiting_confirmation');
+          } else {
+            addAssistantMessage('Thoda shor hai. Kripya ek baar phir se boliye.', 'clarification', false);
+            updateState('ready');
+          }
         }
-        updateState('ready');
       };
 
       recognition.onend = () => {
-        if (voiceState === 'listening') {
-          updateState('ready');
+        if (voiceStateRef.current === 'listening') {
+          if (pendingConfirmationRef.current) {
+            updateState('awaiting_confirmation');
+          } else {
+            updateState('ready');
+          }
         }
       };
 
       recognition.start();
     } catch (err) {
       console.error('Failed to initialize SpeechRecognition:', err);
-      updateState('ready');
+      if (pendingConfirmationRef.current) {
+        updateState('awaiting_confirmation');
+      } else {
+        updateState('ready');
+      }
     }
   };
+
+  startListeningRef.current = startListening;
 
   const stopListening = () => {
     if (recognitionRef.current) {

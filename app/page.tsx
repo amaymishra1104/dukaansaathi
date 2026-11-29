@@ -241,24 +241,11 @@ export default function DukaanSaathiApp() {
     }
   };
 
-  // Quick Action from customer card
+  // Quick Action from customer card: directly opens ConfirmationModal without prompt/alert
   const handleQuickAction = (customer: Customer, type: 'CREDIT' | 'PAYMENT') => {
-    const promptAmount = prompt(
-      `${customer.name} ke liye ${
-        type === 'CREDIT' ? 'Udhaar (+)' : 'Jama (-)'
-      } rashi (Amount in ₹) darj karein:`,
-      '500'
-    );
-    if (!promptAmount) return;
-
-    const parsedAmt = parseFloat(promptAmount);
-    if (isNaN(parsedAmt) || parsedAmt <= 0) {
-      alert('Kripya valid amount likhein.');
-      return;
-    }
-
+    const defaultAmount = 500;
     const prevBal = customer.balancePaise;
-    const amtPaise = Math.round(parsedAmt * 100);
+    const amtPaise = defaultAmount * 100;
     const projBal =
       type === 'CREDIT' ? prevBal + amtPaise : Math.max(0, prevBal - amtPaise);
 
@@ -268,11 +255,11 @@ export default function DukaanSaathiApp() {
       customerId: customer.id,
       customerName: customer.name,
       isNewCustomer: false,
-      amount: parsedAmt,
+      amount: defaultAmount,
       amountPaise: amtPaise,
       previousBalancePaise: prevBal,
       projectedBalancePaise: projBal,
-      rawText: `Manual quick action for ${customer.name}: ₹${parsedAmt}`,
+      rawText: `Manual quick action for ${customer.name}: ₹${defaultAmount}`,
       createdAt: Date.now(),
     });
   };
