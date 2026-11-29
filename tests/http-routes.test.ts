@@ -4,7 +4,7 @@ import './setup';
 import { NextRequest } from 'next/server';
 import { POST as transactionsPost, GET as transactionsGet } from '../app/api/transactions/route';
 import { POST as customersPost } from '../app/api/customers/route';
-import { POST as settingsPost, GET as settingsGet } from '../app/api/settings/route';
+import { POST as settingsPost } from '../app/api/settings/route';
 import { POST as resetDemoPost } from '../app/api/reset-demo/route';
 
 describe('HTTP Route Handlers Integration Tests', () => {
