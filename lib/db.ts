@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { Pool, PoolClient } from 'pg';
 import { Customer, Transaction, ShopSettings, StoreData } from './types';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
@@ -309,26 +310,91 @@ function getInitialDemoData(): StoreData {
   };
 }
 
+// PostgreSQL Connection & Multi-Tenancy Pool
+let pgPool: Pool | null = null;
+let pgSchemaInitialized = false;
+
+export function getPgPool(): Pool | null {
+  if (!process.env.DATABASE_URL) return null;
+  if (!pgPool) {
+    const isLocal =
+      process.env.DATABASE_URL.includes('localhost') ||
+      process.env.DATABASE_URL.includes('127.0.0.1');
+    pgPool = new Pool({
+      connectionString: process.env.DATABASE_URL,
+      ssl: isLocal ? false : { rejectUnauthorized: false },
+    });
+  }
+  return pgPool;
+}
+
+export async function ensurePostgresSchema(pool: Pool): Promise<void> {
+  if (pgSchemaInitialized) return;
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS shops (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      shopkeeper_name TEXT,
+      preferred_language TEXT,
+      onboarded BOOLEAN DEFAULT true,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS customers (
+      id TEXT PRIMARY KEY,
+      shop_id TEXT NOT NULL REFERENCES shops(id),
+      name TEXT NOT NULL,
+      phone TEXT,
+      balance_paise BIGINT NOT NULL DEFAULT 0,
+      aliases TEXT[] NOT NULL DEFAULT '{}',
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      updated_at TIMESTAMPTZ DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS entries (
+      id TEXT PRIMARY KEY,
+      shop_id TEXT NOT NULL REFERENCES shops(id),
+      customer_id TEXT NOT NULL REFERENCES customers(id),
+      type TEXT NOT NULL,
+      amount_paise BIGINT NOT NULL,
+      previous_balance_paise BIGINT NOT NULL,
+      updated_balance_paise BIGINT NOT NULL,
+      description TEXT,
+      idempotency_key TEXT UNIQUE,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+  `);
+
+  await pool.query(`
+    INSERT INTO shops (id, name, shopkeeper_name, preferred_language, onboarded, created_at)
+    VALUES ('default-shop', 'Shree Ganesh Kirana Store', 'Ramesh Ji', 'hinglish', true, NOW())
+    ON CONFLICT (id) DO NOTHING;
+  `);
+
+  pgSchemaInitialized = true;
+}
+
 export function loadStore(): StoreData {
   if (inMemoryStore) {
     return inMemoryStore;
   }
 
-  try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
 
-    if (fs.existsSync(DATA_FILE)) {
+  if (fs.existsSync(DATA_FILE)) {
+    try {
       const content = fs.readFileSync(DATA_FILE, 'utf-8');
       inMemoryStore = JSON.parse(content);
       return inMemoryStore!;
+    } catch (err) {
+      console.error('Failed to read from disk store:', err);
+      throw new Error('Database persistence failure: could not read store from disk');
     }
-  } catch (err) {
-    console.warn('Could not read from disk store, using memory fallback:', err);
   }
 
-  // If file doesn't exist or failed to load, initialize with demo data
+  // If file doesn't exist, initialize with demo data
   const initial = getInitialDemoData();
   inMemoryStore = initial;
   saveStoreSync(initial);
@@ -340,11 +406,39 @@ function saveStoreSync(data: StoreData): void {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
-    const tempFile = `${DATA_FILE}.${Date.now()}.tmp`;
-    fs.writeFileSync(tempFile, JSON.stringify(data, null, 2), 'utf-8');
-    fs.renameSync(tempFile, DATA_FILE);
+    const payload = JSON.stringify(data, null, 2);
+    const tempFile = `${DATA_FILE}.${Date.now()}.${Math.random().toString(36).substring(2, 6)}.tmp`;
+
+    // On Windows / OneDrive syncing folders, atomic rename can occasionally throw EPERM/EBUSY.
+    // Try atomic temp rename with retry, falling back to direct write.
+    let saved = false;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        fs.writeFileSync(tempFile, payload, 'utf-8');
+        fs.renameSync(tempFile, DATA_FILE);
+        saved = true;
+        break;
+      } catch {
+        if (fs.existsSync(tempFile)) {
+          try {
+            fs.unlinkSync(tempFile);
+          } catch {
+            // ignore
+          }
+        }
+        if (attempt === 4) {
+          fs.writeFileSync(DATA_FILE, payload, 'utf-8');
+          saved = true;
+        }
+      }
+    }
+
+    if (!saved) {
+      throw new Error('Could not persist data to disk after retries');
+    }
   } catch (err) {
-    console.warn('Could not persist to disk, stored in memory:', err);
+    console.error('Failed to persist store to disk:', err);
+    throw new Error('Database persistence failure: could not save to persistent store');
   }
 }
 
@@ -364,12 +458,48 @@ export async function withLock<T>(fn: () => Promise<T> | T): Promise<T> {
   }
 }
 
-export async function getShopSettings(): Promise<ShopSettings> {
+export async function getShopSettings(shopId = 'default-shop'): Promise<ShopSettings> {
+  const pool = getPgPool();
+  if (pool) {
+    await ensurePostgresSchema(pool);
+    const res = await pool.query(
+      'SELECT name, shopkeeper_name, preferred_language, onboarded FROM shops WHERE id = $1',
+      [shopId]
+    );
+    if (res.rows.length > 0) {
+      const row = res.rows[0];
+      return {
+        shopName: row.name,
+        shopkeeperName: row.shopkeeper_name || '',
+        preferredLanguage: (row.preferred_language as 'hi-IN' | 'en-IN' | 'hinglish') || 'hinglish',
+        currency: 'INR',
+        onboarded: row.onboarded ?? true,
+      };
+    }
+  }
+
   const store = loadStore();
   return store.settings;
 }
 
-export async function updateShopSettings(settings: Partial<ShopSettings>): Promise<ShopSettings> {
+export async function updateShopSettings(
+  settings: Partial<ShopSettings>,
+  shopId = 'default-shop'
+): Promise<ShopSettings> {
+  const pool = getPgPool();
+  if (pool) {
+    await ensurePostgresSchema(pool);
+    const current = await getShopSettings(shopId);
+    const updated: ShopSettings = { ...current, ...settings };
+    await pool.query(
+      `UPDATE shops
+       SET name = $1, shopkeeper_name = $2, preferred_language = $3, onboarded = $4
+       WHERE id = $5`,
+      [updated.shopName, updated.shopkeeperName, updated.preferredLanguage, updated.onboarded, shopId]
+    );
+    return updated;
+  }
+
   return withLock(() => {
     const store = loadStore();
     store.settings = { ...store.settings, ...settings };
@@ -378,7 +508,34 @@ export async function updateShopSettings(settings: Partial<ShopSettings>): Promi
   });
 }
 
-export async function getCustomers(searchQuery?: string): Promise<Customer[]> {
+export async function getCustomers(
+  searchQuery?: string,
+  shopId = 'default-shop'
+): Promise<Customer[]> {
+  const pool = getPgPool();
+  if (pool) {
+    await ensurePostgresSchema(pool);
+    let query =
+      'SELECT id, shop_id, name, phone, balance_paise, aliases, created_at, updated_at FROM customers WHERE shop_id = $1';
+    const params: (string | number)[] = [shopId];
+    if (searchQuery && searchQuery.trim()) {
+      query += ' AND (name ILIKE $2 OR phone ILIKE $2)';
+      params.push(`%${searchQuery.trim()}%`);
+    }
+    query += ' ORDER BY balance_paise DESC, name ASC';
+    const res = await pool.query(query, params);
+    return res.rows.map((r) => ({
+      id: r.id,
+      shopId: r.shop_id,
+      name: r.name,
+      phone: r.phone || undefined,
+      balancePaise: Number(r.balance_paise),
+      aliases: r.aliases || [],
+      createdAt: new Date(r.created_at).toISOString(),
+      updatedAt: new Date(r.updated_at).toISOString(),
+    }));
+  }
+
   const store = loadStore();
   let list = [...store.customers];
   if (searchQuery && searchQuery.trim()) {
@@ -393,16 +550,81 @@ export async function getCustomers(searchQuery?: string): Promise<Customer[]> {
   return list.sort((a, b) => b.balancePaise - a.balancePaise);
 }
 
-export async function getCustomerById(id: string): Promise<Customer | null> {
+export async function getCustomerById(
+  id: string,
+  shopId = 'default-shop'
+): Promise<Customer | null> {
+  const pool = getPgPool();
+  if (pool) {
+    await ensurePostgresSchema(pool);
+    const res = await pool.query(
+      'SELECT id, shop_id, name, phone, balance_paise, aliases, created_at, updated_at FROM customers WHERE id = $1 AND shop_id = $2',
+      [id, shopId]
+    );
+    if (res.rows.length === 0) return null;
+    const r = res.rows[0];
+    return {
+      id: r.id,
+      shopId: r.shop_id,
+      name: r.name,
+      phone: r.phone || undefined,
+      balancePaise: Number(r.balance_paise),
+      aliases: r.aliases || [],
+      createdAt: new Date(r.created_at).toISOString(),
+      updatedAt: new Date(r.updated_at).toISOString(),
+    };
+  }
+
   const store = loadStore();
   return store.customers.find((c) => c.id === id) || null;
 }
 
-export async function findCustomerByName(nameQuery: string): Promise<Customer | null> {
-  const store = loadStore();
+export async function findCustomerByName(
+  nameQuery: string,
+  shopId = 'default-shop'
+): Promise<Customer | null> {
   const normalizedQuery = nameQuery.toLowerCase().trim().normalize('NFC');
   if (!normalizedQuery) return null;
 
+  const pool = getPgPool();
+  if (pool) {
+    await ensurePostgresSchema(pool);
+    const res = await pool.query(
+      'SELECT id, shop_id, name, phone, balance_paise, aliases, created_at, updated_at FROM customers WHERE shop_id = $1',
+      [shopId]
+    );
+    for (const r of res.rows) {
+      if (r.name.toLowerCase().normalize('NFC') === normalizedQuery) {
+        return {
+          id: r.id,
+          shopId: r.shop_id,
+          name: r.name,
+          phone: r.phone || undefined,
+          balancePaise: Number(r.balance_paise),
+          aliases: r.aliases || [],
+          createdAt: new Date(r.created_at).toISOString(),
+          updatedAt: new Date(r.updated_at).toISOString(),
+        };
+      }
+      if (r.aliases && Array.isArray(r.aliases)) {
+        if (r.aliases.some((a: string) => a.toLowerCase().normalize('NFC') === normalizedQuery)) {
+          return {
+            id: r.id,
+            shopId: r.shop_id,
+            name: r.name,
+            phone: r.phone || undefined,
+            balancePaise: Number(r.balance_paise),
+            aliases: r.aliases,
+            createdAt: new Date(r.created_at).toISOString(),
+            updatedAt: new Date(r.updated_at).toISOString(),
+          };
+        }
+      }
+    }
+    return null;
+  }
+
+  const store = loadStore();
   // 1. Exact match on customer name
   const exact = store.customers.find(
     (c) => c.name.toLowerCase().normalize('NFC') === normalizedQuery
@@ -415,14 +637,43 @@ export async function findCustomerByName(nameQuery: string): Promise<Customer | 
   );
   if (byAlias) return byAlias;
 
-  // No substring or fuzzy matching - return null so caller must create or ask
   return null;
 }
 
-export async function createCustomer(name: string, phone?: string): Promise<Customer> {
+export async function createCustomer(
+  name: string,
+  phone?: string,
+  shopId = 'default-shop'
+): Promise<Customer> {
   const trimmedName = name.trim().replace(/\s+/g, ' ');
   if (!trimmedName) {
     throw new Error('Customer name is required');
+  }
+
+  const pool = getPgPool();
+  if (pool) {
+    await ensurePostgresSchema(pool);
+    const existing = await findCustomerByName(trimmedName, shopId);
+    if (existing) {
+      return existing;
+    }
+    const newId = `cust-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+    const now = new Date();
+    await pool.query(
+      `INSERT INTO customers (id, shop_id, name, phone, balance_paise, aliases, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, 0, '{}', $5, $5)`,
+      [newId, shopId, trimmedName, phone?.trim() || null, now]
+    );
+    return {
+      id: newId,
+      shopId,
+      name: trimmedName,
+      phone: phone?.trim() || undefined,
+      balancePaise: 0,
+      aliases: [],
+      createdAt: now.toISOString(),
+      updatedAt: now.toISOString(),
+    };
   }
 
   return withLock(() => {
@@ -437,6 +688,7 @@ export async function createCustomer(name: string, phone?: string): Promise<Cust
 
     const newCustomer: Customer = {
       id: `cust-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      shopId,
       name: trimmedName,
       phone: phone?.trim() || undefined,
       balancePaise: 0,
@@ -458,9 +710,183 @@ export interface ExecuteTransactionParams {
   idempotencyKey?: string;
 }
 
-export async function executeTransaction(
-  params: ExecuteTransactionParams
+async function executeTransactionPg(
+  pool: Pool,
+  params: ExecuteTransactionParams,
+  shopId = 'default-shop'
 ): Promise<{ transaction: Transaction; customer: Customer; isDuplicate: boolean }> {
+  // Validate integer amount in paise within safe bounds
+  if (
+    typeof params.amountPaise !== 'number' ||
+    !Number.isSafeInteger(params.amountPaise) ||
+    params.amountPaise <= 0 ||
+    params.amountPaise > 100000000
+  ) {
+    throw new Error('Invalid amount: must be an integer between 1 and 100000000 paise');
+  }
+
+  await ensurePostgresSchema(pool);
+  const client: PoolClient = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    // 1. Idempotency check
+    if (params.idempotencyKey) {
+      const existingRes = await client.query(
+        `SELECT e.*, c.name as customer_name, c.balance_paise as customer_balance, c.created_at as cust_created, c.updated_at as cust_updated
+         FROM entries e
+         JOIN customers c ON e.customer_id = c.id
+         WHERE e.idempotency_key = $1 AND e.shop_id = $2`,
+        [params.idempotencyKey, shopId]
+      );
+      if (existingRes.rows.length > 0) {
+        const row = existingRes.rows[0];
+        await client.query('COMMIT');
+        return {
+          transaction: {
+            id: row.id,
+            shopId: row.shop_id,
+            customerId: row.customer_id,
+            customerName: row.customer_name,
+            type: row.type as 'CREDIT' | 'PAYMENT',
+            amountPaise: Number(row.amount_paise),
+            previousBalancePaise: Number(row.previous_balance_paise),
+            updatedBalancePaise: Number(row.updated_balance_paise),
+            description: row.description,
+            timestamp: new Date(row.created_at).toISOString(),
+            idempotencyKey: row.idempotency_key,
+          },
+          customer: {
+            id: row.customer_id,
+            shopId: row.shop_id,
+            name: row.customer_name,
+            balancePaise: Number(row.customer_balance),
+            createdAt: new Date(row.cust_created).toISOString(),
+            updatedAt: new Date(row.cust_updated).toISOString(),
+          },
+          isDuplicate: true,
+        };
+      }
+    }
+
+    // 2. Select customer with row lock FOR UPDATE
+    const custRes = await client.query(
+      `SELECT id, shop_id, name, phone, balance_paise, aliases, created_at, updated_at
+       FROM customers
+       WHERE id = $1 AND shop_id = $2
+       FOR UPDATE`,
+      [params.customerId, shopId]
+    );
+
+    if (custRes.rows.length === 0) {
+      throw new Error(`Customer with ID ${params.customerId} not found`);
+    }
+
+    const custRow = custRes.rows[0];
+    const prevBalance = Number(custRow.balance_paise);
+    let newBalance = prevBalance;
+
+    if (params.type === 'CREDIT') {
+      newBalance = prevBalance + params.amountPaise;
+    } else if (params.type === 'PAYMENT') {
+      if (params.amountPaise > prevBalance) {
+        throw new Error(
+          `Payment amount (₹${params.amountPaise / 100}) exceeds customer balance (₹${prevBalance / 100})`
+        );
+      }
+      newBalance = prevBalance - params.amountPaise;
+    }
+
+    // 3. Verify ledger invariant
+    const histRes = await client.query(
+      `SELECT type, amount_paise FROM entries WHERE customer_id = $1 AND shop_id = $2`,
+      [params.customerId, shopId]
+    );
+    const historicalNet = histRes.rows.reduce((sum, r) => {
+      const amt = Number(r.amount_paise);
+      return sum + (r.type === 'CREDIT' ? amt : -amt);
+    }, 0);
+    const expectedBalance =
+      historicalNet + (params.type === 'CREDIT' ? params.amountPaise : -params.amountPaise);
+
+    if (newBalance !== expectedBalance) {
+      throw new Error(
+        `Ledger invariant failure: calculated balance ${newBalance} does not match ledger history sum ${expectedBalance}`
+      );
+    }
+
+    // 4. Insert entry
+    const entryId = `tx-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+    const now = new Date();
+    await client.query(
+      `INSERT INTO entries (id, shop_id, customer_id, type, amount_paise, previous_balance_paise, updated_balance_paise, description, idempotency_key, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [
+        entryId,
+        shopId,
+        params.customerId,
+        params.type,
+        params.amountPaise,
+        prevBalance,
+        newBalance,
+        params.description || (params.type === 'CREDIT' ? 'Udhaar' : 'Jama / Payment'),
+        params.idempotencyKey || null,
+        now,
+      ]
+    );
+
+    // 5. Update customer balance
+    await client.query(
+      `UPDATE customers SET balance_paise = $1, updated_at = $2 WHERE id = $3 AND shop_id = $4`,
+      [newBalance, now, params.customerId, shopId]
+    );
+
+    await client.query('COMMIT');
+
+    const updatedCustomer: Customer = {
+      id: custRow.id,
+      shopId: custRow.shop_id,
+      name: custRow.name,
+      phone: custRow.phone || undefined,
+      balancePaise: newBalance,
+      aliases: custRow.aliases || [],
+      createdAt: new Date(custRow.created_at).toISOString(),
+      updatedAt: now.toISOString(),
+    };
+
+    const transaction: Transaction = {
+      id: entryId,
+      shopId,
+      customerId: custRow.id,
+      customerName: custRow.name,
+      type: params.type,
+      amountPaise: params.amountPaise,
+      previousBalancePaise: prevBalance,
+      updatedBalancePaise: newBalance,
+      description: params.description || (params.type === 'CREDIT' ? 'Udhaar' : 'Jama / Payment'),
+      timestamp: now.toISOString(),
+      idempotencyKey: params.idempotencyKey,
+    };
+
+    return { transaction, customer: updatedCustomer, isDuplicate: false };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function executeTransaction(
+  params: ExecuteTransactionParams,
+  shopId = 'default-shop'
+): Promise<{ transaction: Transaction; customer: Customer; isDuplicate: boolean }> {
+  const pool = getPgPool();
+  if (pool) {
+    return executeTransactionPg(pool, params, shopId);
+  }
+
   // Validate integer amount in paise within safe bounds
   if (
     typeof params.amountPaise !== 'number' ||
@@ -537,6 +963,7 @@ export async function executeTransaction(
 
     const tx: Transaction = {
       id: `tx-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      shopId,
       customerId: customer.id,
       customerName: customer.name,
       type: params.type,
@@ -570,8 +997,41 @@ export async function executeTransaction(
 
 export async function getTransactions(
   limit = 50,
-  customerId?: string
+  customerId?: string,
+  shopId = 'default-shop'
 ): Promise<Transaction[]> {
+  const pool = getPgPool();
+  if (pool) {
+    await ensurePostgresSchema(pool);
+    let q = `
+      SELECT e.id, e.shop_id, e.customer_id, c.name as customer_name, e.type, e.amount_paise, e.previous_balance_paise, e.updated_balance_paise, e.description, e.idempotency_key, e.created_at
+      FROM entries e
+      JOIN customers c ON e.customer_id = c.id
+      WHERE e.shop_id = $1
+    `;
+    const p: (string | number)[] = [shopId];
+    if (customerId) {
+      q += ' AND e.customer_id = $2';
+      p.push(customerId);
+    }
+    q += ` ORDER BY e.created_at DESC LIMIT $${p.length + 1}`;
+    p.push(limit);
+    const res = await pool.query(q, p);
+    return res.rows.map((r) => ({
+      id: r.id,
+      shopId: r.shop_id,
+      customerId: r.customer_id,
+      customerName: r.customer_name,
+      type: r.type as 'CREDIT' | 'PAYMENT',
+      amountPaise: Number(r.amount_paise),
+      previousBalancePaise: Number(r.previous_balance_paise),
+      updatedBalancePaise: Number(r.updated_balance_paise),
+      description: r.description,
+      timestamp: new Date(r.created_at).toISOString(),
+      idempotencyKey: r.idempotency_key,
+    }));
+  }
+
   const store = loadStore();
   let list = [...store.transactions];
   if (customerId) {
@@ -580,7 +1040,41 @@ export async function getTransactions(
   return list.slice(0, limit);
 }
 
-export async function resetDemoData(): Promise<StoreData> {
+export async function resetDemoData(shopId = 'default-shop'): Promise<StoreData> {
+  const pool = getPgPool();
+  if (pool) {
+    await ensurePostgresSchema(pool);
+    await pool.query('DELETE FROM entries WHERE shop_id = $1', [shopId]);
+    await pool.query('DELETE FROM customers WHERE shop_id = $1', [shopId]);
+    const demo = getInitialDemoData();
+    for (const c of demo.customers) {
+      await pool.query(
+        `INSERT INTO customers (id, shop_id, name, phone, balance_paise, aliases, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [c.id, shopId, c.name, c.phone || null, c.balancePaise, c.aliases || [], c.createdAt, c.updatedAt]
+      );
+    }
+    for (const t of demo.transactions) {
+      await pool.query(
+        `INSERT INTO entries (id, shop_id, customer_id, type, amount_paise, previous_balance_paise, updated_balance_paise, description, idempotency_key, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        [
+          t.id,
+          shopId,
+          t.customerId,
+          t.type,
+          t.amountPaise,
+          t.previousBalancePaise,
+          t.updatedBalancePaise,
+          t.description,
+          t.idempotencyKey,
+          t.timestamp,
+        ]
+      );
+    }
+    return demo;
+  }
+
   return withLock(() => {
     const fresh = getInitialDemoData();
     inMemoryStore = fresh;
@@ -589,7 +1083,45 @@ export async function resetDemoData(): Promise<StoreData> {
   });
 }
 
-export async function getDashboardSummary() {
+export async function getDashboardSummary(shopId = 'default-shop') {
+  const pool = getPgPool();
+  if (pool) {
+    await ensurePostgresSchema(pool);
+    const settings = await getShopSettings(shopId);
+    const custs = await getCustomers(undefined, shopId);
+    const txs = await getTransactions(50, undefined, shopId);
+
+    const totalOutstandingPaise = custs.reduce((sum, c) => sum + c.balancePaise, 0);
+    const totalCustomers = custs.length;
+
+    const todayStr = new Date().toISOString().split('T')[0];
+    const todayTransactions = txs.filter((t) => t.timestamp.startsWith(todayStr));
+    const todayCreditPaise = todayTransactions
+      .filter((t) => t.type === 'CREDIT')
+      .reduce((sum, t) => sum + t.amountPaise, 0);
+    const todayPaymentPaise = todayTransactions
+      .filter((t) => t.type === 'PAYMENT')
+      .reduce((sum, t) => sum + t.amountPaise, 0);
+    const topDebtors = [...custs]
+      .filter((c) => c.balancePaise > 0)
+      .sort((a, b) => b.balancePaise - a.balancePaise)
+      .slice(0, 5);
+
+    return {
+      totalOutstandingPaise,
+      totalOutstandingRupees: totalOutstandingPaise / 100,
+      totalCustomers,
+      todayTransactionsCount: todayTransactions.length,
+      todayCreditPaise,
+      todayCreditRupees: todayCreditPaise / 100,
+      todayPaymentPaise,
+      todayPaymentRupees: todayPaymentPaise / 100,
+      topDebtors,
+      recentTransactions: txs.slice(0, 8),
+      settings,
+    };
+  }
+
   const store = loadStore();
   const totalOutstandingPaise = store.customers.reduce(
     (sum, c) => sum + c.balancePaise,

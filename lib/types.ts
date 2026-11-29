@@ -2,6 +2,7 @@ export type TransactionType = 'CREDIT' | 'PAYMENT';
 
 export interface Customer {
   id: string;
+  shopId?: string;
   name: string;
   phone?: string;
   balancePaise: number; // Integer paise (e.g. ₹1,500 = 150000)
@@ -12,6 +13,7 @@ export interface Customer {
 
 export interface Transaction {
   id: string;
+  shopId?: string;
   customerId: string;
   customerName: string;
   type: TransactionType;
@@ -21,6 +23,15 @@ export interface Transaction {
   description?: string;
   timestamp: string;
   idempotencyKey?: string;
+}
+
+export interface Shop {
+  id: string;
+  name: string;
+  shopkeeperName?: string;
+  preferredLanguage?: string;
+  onboarded: boolean;
+  createdAt: string;
 }
 
 export interface ShopSettings {
