@@ -210,6 +210,7 @@ export default function DukaanSaathiApp() {
         body: JSON.stringify({
           customerId: pending.customerId,
           customerName: pending.customerName,
+          createIfMissing: pending.isNewCustomer ? true : undefined,
           type: pending.intent,
           amountPaise: finalAmountPaise,
           description:

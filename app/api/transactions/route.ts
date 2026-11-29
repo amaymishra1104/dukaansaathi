@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
 
   try {
     let { customerId } = body || {};
-    const { customerName, type, amountPaise, description, idempotencyKey } = body || {};
+    const { customerName, type, amountPaise, description, idempotencyKey, createIfMissing } = body || {};
 
     if (!type || (type !== 'CREDIT' && type !== 'PAYMENT')) {
       return NextResponse.json(
@@ -54,14 +54,19 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Auto-create customer if customerId not provided but customerName is provided
+    // Auto-create customer ONLY if customerName is provided AND createIfMissing is true
     if (!customerId && customerName && typeof customerName === 'string') {
       const existing = await findCustomerByName(customerName);
       if (existing) {
         customerId = existing.id;
-      } else {
+      } else if (createIfMissing === true) {
         const created = await createCustomer(customerName);
         customerId = created.id;
+      } else {
+        return NextResponse.json(
+          { success: false, error: 'Customer not found' },
+          { status: 404 }
+        );
       }
     }
 

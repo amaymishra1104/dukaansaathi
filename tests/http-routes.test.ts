@@ -105,4 +105,42 @@ describe('HTTP Route Handlers Integration Tests', () => {
       process.env.ENABLE_DEMO_RESET = origEnv;
     }
   });
+
+  test('POST /api/transactions with only customerName does not auto-create customer without createIfMissing: true', async () => {
+    const unknownName = `Brand New Person ${Date.now()}`;
+
+    // Without createIfMissing -> 404
+    const req1 = new NextRequest('http://localhost:3000/api/transactions', {
+      method: 'POST',
+      body: JSON.stringify({
+        customerName: unknownName,
+        type: 'CREDIT',
+        amountPaise: 25000,
+      }),
+      headers: { 'content-type': 'application/json' },
+    });
+    const res1 = await transactionsPost(req1);
+    assert.strictEqual(res1.status, 404);
+    const data1 = await res1.json();
+    assert.strictEqual(data1.success, false);
+    assert.match(data1.error, /Customer not found/i);
+
+    // With createIfMissing: true -> 200 and customer is created
+    const req2 = new NextRequest('http://localhost:3000/api/transactions', {
+      method: 'POST',
+      body: JSON.stringify({
+        customerName: unknownName,
+        createIfMissing: true,
+        type: 'CREDIT',
+        amountPaise: 25000,
+      }),
+      headers: { 'content-type': 'application/json' },
+    });
+    const res2 = await transactionsPost(req2);
+    assert.strictEqual(res2.status, 200);
+    const data2 = await res2.json();
+    assert.strictEqual(data2.success, true);
+    assert.strictEqual(data2.data.customer.name, unknownName);
+    assert.strictEqual(data2.data.customer.balancePaise, 25000);
+  });
 });
