@@ -1,0 +1,197 @@
+{
+  "settings": {
+    "shopName": "Shree Ganesh Kirana Store",
+    "shopkeeperName": "Ramesh Ji",
+    "preferredLanguage": "hinglish",
+    "currency": "INR",
+    "onboarded": true
+  },
+  "customers": [
+    {
+      "id": "cust-1",
+      "name": "Rahul Sharma",
+      "phone": "9876543210",
+      "balancePaise": 200000,
+      "createdAt": "2026-11-26T11:30:36.653Z",
+      "updatedAt": "2026-11-29T11:30:36.785Z"
+    },
+    {
+      "id": "cust-2",
+      "name": "Ramesh Patel",
+      "phone": "9823456789",
+      "balancePaise": 230000,
+      "createdAt": "2026-11-26T23:30:36.653Z",
+      "updatedAt": "2026-11-29T06:30:36.653Z"
+    },
+    {
+      "id": "cust-3",
+      "name": "Priya Verma",
+      "phone": "9711223344",
+      "balancePaise": 55000,
+      "createdAt": "2026-11-27T11:30:36.653Z",
+      "updatedAt": "2026-11-29T11:30:36.828Z"
+    },
+    {
+      "id": "cust-4",
+      "name": "Amit Jain",
+      "phone": "9988776655",
+      "balancePaise": 320000,
+      "createdAt": "2026-11-27T19:30:36.653Z",
+      "updatedAt": "2026-11-29T08:30:36.653Z"
+    },
+    {
+      "id": "cust-5",
+      "name": "Suresh Gupta",
+      "phone": "9123456780",
+      "balancePaise": 110000,
+      "createdAt": "2026-11-27T23:30:36.653Z",
+      "updatedAt": "2026-11-29T03:30:36.653Z"
+    },
+    {
+      "id": "cust-6",
+      "name": "Sunita Devi",
+      "phone": "9810123456",
+      "balancePaise": 45000,
+      "createdAt": "2026-11-28T05:30:36.653Z",
+      "updatedAt": "2026-11-28T20:30:36.653Z"
+    },
+    {
+      "id": "cust-7",
+      "name": "Vikram Singh",
+      "phone": "9765432109",
+      "balancePaise": 280000,
+      "createdAt": "2026-11-28T11:30:36.653Z",
+      "updatedAt": "2026-11-29T10:30:36.653Z"
+    },
+    {
+      "id": "cust-8",
+      "name": "Pooja Mehra",
+      "phone": "9654321870",
+      "balancePaise": 90000,
+      "createdAt": "2026-11-28T15:30:36.653Z",
+      "updatedAt": "2026-11-29T04:30:36.653Z"
+    },
+    {
+      "id": "cust-9",
+      "name": "Deepak Chawla",
+      "phone": "9871122334",
+      "balancePaise": 175000,
+      "createdAt": "2026-11-28T17:30:36.653Z",
+      "updatedAt": "2026-11-29T07:30:36.653Z"
+    },
+    {
+      "id": "cust-10",
+      "name": "Neha Agarwal",
+      "phone": "9911998877",
+      "balancePaise": 35000,
+      "createdAt": "2026-11-28T23:30:36.653Z",
+      "updatedAt": "2026-11-29T05:30:36.653Z"
+    },
+    {
+      "id": "cust-1795951836865-8f1h",
+      "name": "Mukesh Kumar",
+      "balancePaise": 35000,
+      "createdAt": "2026-11-29T11:30:36.865Z",
+      "updatedAt": "2026-11-29T11:30:36.870Z"
+    }
+  ],
+  "transactions": [
+    {
+      "id": "tx-1795951836870-pxepo",
+      "customerId": "cust-1795951836865-8f1h",
+      "customerName": "Mukesh Kumar",
+      "type": "CREDIT",
+      "amountPaise": 35000,
+      "previousBalancePaise": 0,
+      "updatedBalancePaise": 35000,
+      "description": "First udhaar for new customer",
+      "timestamp": "2026-11-29T11:30:36.870Z",
+      "idempotencyKey": "test-idemp-003"
+    },
+    {
+      "id": "tx-1795951836828-wnqeb",
+      "customerId": "cust-3",
+      "customerName": "Priya Verma",
+      "type": "PAYMENT",
+      "amountPaise": 20000,
+      "previousBalancePaise": 75000,
+      "updatedBalancePaise": 55000,
+      "description": "Cash repayment received",
+      "timestamp": "2026-11-29T11:30:36.828Z",
+      "idempotencyKey": "test-idemp-002"
+    },
+    {
+      "id": "tx-1795951836785-hybdo",
+      "customerId": "cust-1",
+      "customerName": "Rahul Sharma",
+      "type": "CREDIT",
+      "amountPaise": 50000,
+      "previousBalancePaise": 150000,
+      "updatedBalancePaise": 200000,
+      "description": "Voice Udhaar: Atta & Mustard Oil",
+      "timestamp": "2026-11-29T11:30:36.785Z",
+      "idempotencyKey": "test-idemp-001"
+    },
+    {
+      "id": "tx-1",
+      "customerId": "cust-1",
+      "customerName": "Rahul Sharma",
+      "type": "CREDIT",
+      "amountPaise": 50000,
+      "previousBalancePaise": 100000,
+      "updatedBalancePaise": 150000,
+      "description": "Atta & Mustard Oil udhaar",
+      "timestamp": "2026-11-29T09:30:36.653Z",
+      "idempotencyKey": "seed-tx-1"
+    },
+    {
+      "id": "tx-2",
+      "customerId": "cust-2",
+      "customerName": "Ramesh Patel",
+      "type": "CREDIT",
+      "amountPaise": 80000,
+      "previousBalancePaise": 150000,
+      "updatedBalancePaise": 230000,
+      "description": "Dairy products & spices",
+      "timestamp": "2026-11-29T06:30:36.653Z",
+      "idempotencyKey": "seed-tx-2"
+    },
+    {
+      "id": "tx-3",
+      "customerId": "cust-3",
+      "customerName": "Priya Verma",
+      "type": "PAYMENT",
+      "amountPaise": 50000,
+      "previousBalancePaise": 125000,
+      "updatedBalancePaise": 75000,
+      "description": "Cash repayment by Priya",
+      "timestamp": "2026-11-28T23:30:36.653Z",
+      "idempotencyKey": "seed-tx-3"
+    },
+    {
+      "id": "tx-4",
+      "customerId": "cust-4",
+      "customerName": "Amit Jain",
+      "type": "CREDIT",
+      "amountPaise": 120000,
+      "previousBalancePaise": 200000,
+      "updatedBalancePaise": 320000,
+      "description": "Basmati rice 10kg bag",
+      "timestamp": "2026-11-29T08:30:36.653Z",
+      "idempotencyKey": "seed-tx-4"
+    },
+    {
+      "id": "tx-5",
+      "customerId": "cust-7",
+      "customerName": "Vikram Singh",
+      "type": "PAYMENT",
+      "amountPaise": 100000,
+      "previousBalancePaise": 380000,
+      "updatedBalancePaise": 280000,
+      "description": "Google Pay transfer received",
+      "timestamp": "2026-11-29T10:30:36.653Z",
+      "idempotencyKey": "seed-tx-5"
+    }
+  ],
+  "lastResetAt": "2026-11-29T11:30:36.653Z"
+}
