@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --import tsx --test tests/parser.test.ts"
+    "test": "node --import tsx --test tests/parser.test.ts tests/api-validation.test.ts"
   },
   "dependencies": {
     "canvas-confetti": "^1.9.4",

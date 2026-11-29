@@ -175,6 +175,7 @@ export function VoiceController({
           const updatedPaise = parsed.amount * 100;
           const updatedPending: PendingConfirmation = {
             ...pendingConfirmation,
+            id: `pending-${Date.now()}`,
             amount: parsed.amount,
             amountPaise: updatedPaise,
             projectedBalancePaise:

@@ -110,6 +110,19 @@ function getInitialDemoData(): StoreData {
   ];
 
   const transactions: Transaction[] = [
+    // Opening balance transactions to satisfy exact ledger invariant sum(CREDIT) - sum(PAYMENT) === balance
+    {
+      id: 'tx-init-1',
+      customerId: 'cust-1',
+      customerName: 'Rahul Sharma',
+      type: 'CREDIT',
+      amountPaise: 100000,
+      previousBalancePaise: 0,
+      updatedBalancePaise: 100000,
+      description: 'Purana Bahi-Khata Opening Balance',
+      timestamp: formatIso(72),
+      idempotencyKey: 'seed-init-1',
+    },
     {
       id: 'tx-1',
       customerId: 'cust-1',
@@ -121,6 +134,18 @@ function getInitialDemoData(): StoreData {
       description: 'Atta & Mustard Oil udhaar',
       timestamp: formatIso(2),
       idempotencyKey: 'seed-tx-1',
+    },
+    {
+      id: 'tx-init-2',
+      customerId: 'cust-2',
+      customerName: 'Ramesh Patel',
+      type: 'CREDIT',
+      amountPaise: 150000,
+      previousBalancePaise: 0,
+      updatedBalancePaise: 150000,
+      description: 'Purana Bahi-Khata Opening Balance',
+      timestamp: formatIso(60),
+      idempotencyKey: 'seed-init-2',
     },
     {
       id: 'tx-2',
@@ -135,6 +160,18 @@ function getInitialDemoData(): StoreData {
       idempotencyKey: 'seed-tx-2',
     },
     {
+      id: 'tx-init-3',
+      customerId: 'cust-3',
+      customerName: 'Priya Verma',
+      type: 'CREDIT',
+      amountPaise: 125000,
+      previousBalancePaise: 0,
+      updatedBalancePaise: 125000,
+      description: 'Purana Bahi-Khata Opening Balance',
+      timestamp: formatIso(48),
+      idempotencyKey: 'seed-init-3',
+    },
+    {
       id: 'tx-3',
       customerId: 'cust-3',
       customerName: 'Priya Verma',
@@ -145,6 +182,18 @@ function getInitialDemoData(): StoreData {
       description: 'Cash repayment by Priya',
       timestamp: formatIso(12),
       idempotencyKey: 'seed-tx-3',
+    },
+    {
+      id: 'tx-init-4',
+      customerId: 'cust-4',
+      customerName: 'Amit Jain',
+      type: 'CREDIT',
+      amountPaise: 200000,
+      previousBalancePaise: 0,
+      updatedBalancePaise: 200000,
+      description: 'Purana Bahi-Khata Opening Balance',
+      timestamp: formatIso(40),
+      idempotencyKey: 'seed-init-4',
     },
     {
       id: 'tx-4',
@@ -159,6 +208,42 @@ function getInitialDemoData(): StoreData {
       idempotencyKey: 'seed-tx-4',
     },
     {
+      id: 'tx-init-5',
+      customerId: 'cust-5',
+      customerName: 'Suresh Gupta',
+      type: 'CREDIT',
+      amountPaise: 110000,
+      previousBalancePaise: 0,
+      updatedBalancePaise: 110000,
+      description: 'Purana Bahi-Khata Opening Balance',
+      timestamp: formatIso(36),
+      idempotencyKey: 'seed-init-5',
+    },
+    {
+      id: 'tx-init-6',
+      customerId: 'cust-6',
+      customerName: 'Sunita Devi',
+      type: 'CREDIT',
+      amountPaise: 45000,
+      previousBalancePaise: 0,
+      updatedBalancePaise: 45000,
+      description: 'Purana Bahi-Khata Opening Balance',
+      timestamp: formatIso(30),
+      idempotencyKey: 'seed-init-6',
+    },
+    {
+      id: 'tx-init-7',
+      customerId: 'cust-7',
+      customerName: 'Vikram Singh',
+      type: 'CREDIT',
+      amountPaise: 380000,
+      previousBalancePaise: 0,
+      updatedBalancePaise: 380000,
+      description: 'Purana Bahi-Khata Opening Balance',
+      timestamp: formatIso(24),
+      idempotencyKey: 'seed-init-7',
+    },
+    {
       id: 'tx-5',
       customerId: 'cust-7',
       customerName: 'Vikram Singh',
@@ -169,6 +254,42 @@ function getInitialDemoData(): StoreData {
       description: 'Google Pay transfer received',
       timestamp: formatIso(1),
       idempotencyKey: 'seed-tx-5',
+    },
+    {
+      id: 'tx-init-8',
+      customerId: 'cust-8',
+      customerName: 'Pooja Mehra',
+      type: 'CREDIT',
+      amountPaise: 90000,
+      previousBalancePaise: 0,
+      updatedBalancePaise: 90000,
+      description: 'Purana Bahi-Khata Opening Balance',
+      timestamp: formatIso(20),
+      idempotencyKey: 'seed-init-8',
+    },
+    {
+      id: 'tx-init-9',
+      customerId: 'cust-9',
+      customerName: 'Deepak Chawla',
+      type: 'CREDIT',
+      amountPaise: 175000,
+      previousBalancePaise: 0,
+      updatedBalancePaise: 175000,
+      description: 'Purana Bahi-Khata Opening Balance',
+      timestamp: formatIso(18),
+      idempotencyKey: 'seed-init-9',
+    },
+    {
+      id: 'tx-init-10',
+      customerId: 'cust-10',
+      customerName: 'Neha Agarwal',
+      type: 'CREDIT',
+      amountPaise: 35000,
+      previousBalancePaise: 0,
+      updatedBalancePaise: 35000,
+      description: 'Purana Bahi-Khata Opening Balance',
+      timestamp: formatIso(12),
+      idempotencyKey: 'seed-init-10',
     },
   ];
 
@@ -299,10 +420,16 @@ export async function findCustomerByName(nameQuery: string): Promise<Customer | 
 }
 
 export async function createCustomer(name: string, phone?: string): Promise<Customer> {
+  const trimmedName = name.trim().replace(/\s+/g, ' ');
+  if (!trimmedName) {
+    throw new Error('Customer name is required');
+  }
+
   return withLock(() => {
     const store = loadStore();
+    const normalizedLower = trimmedName.toLowerCase().normalize('NFC');
     const existing = store.customers.find(
-      (c) => c.name.toLowerCase() === name.toLowerCase().trim()
+      (c) => c.name.toLowerCase().normalize('NFC').trim().replace(/\s+/g, ' ') === normalizedLower
     );
     if (existing) {
       return existing;
@@ -310,7 +437,7 @@ export async function createCustomer(name: string, phone?: string): Promise<Cust
 
     const newCustomer: Customer = {
       id: `cust-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-      name: name.trim(),
+      name: trimmedName,
       phone: phone?.trim() || undefined,
       balancePaise: 0,
       createdAt: new Date().toISOString(),
@@ -334,6 +461,16 @@ export interface ExecuteTransactionParams {
 export async function executeTransaction(
   params: ExecuteTransactionParams
 ): Promise<{ transaction: Transaction; customer: Customer; isDuplicate: boolean }> {
+  // Validate integer amount in paise within safe bounds
+  if (
+    typeof params.amountPaise !== 'number' ||
+    !Number.isSafeInteger(params.amountPaise) ||
+    params.amountPaise <= 0 ||
+    params.amountPaise > 100000000
+  ) {
+    throw new Error('Invalid amount: must be an integer between 1 and 100000000 paise');
+  }
+
   return withLock(() => {
     const store = loadStore();
 
@@ -373,7 +510,29 @@ export async function executeTransaction(
     if (params.type === 'CREDIT') {
       newBalance = previousBalance + params.amountPaise;
     } else if (params.type === 'PAYMENT') {
-      newBalance = Math.max(0, previousBalance - params.amountPaise);
+      // Overpayment check: do NOT silently clamp!
+      if (params.amountPaise > previousBalance) {
+        throw new Error(
+          `Payment amount (₹${params.amountPaise / 100}) exceeds customer balance (₹${previousBalance / 100})`
+        );
+      }
+      newBalance = previousBalance - params.amountPaise;
+    }
+
+    // Ledger invariant check: customer balance must equal the sum of CREDIT minus PAYMENT
+    const customerTxHistory = store.transactions.filter(
+      (t) => t.customerId === customer.id
+    );
+    const historicalNet = customerTxHistory.reduce((sum, t) => {
+      return sum + (t.type === 'CREDIT' ? t.amountPaise : -t.amountPaise);
+    }, 0);
+    const expectedBalance =
+      historicalNet + (params.type === 'CREDIT' ? params.amountPaise : -params.amountPaise);
+
+    if (newBalance !== expectedBalance) {
+      throw new Error(
+        `Ledger invariant failure: calculated balance ${newBalance} does not match ledger history sum ${expectedBalance}`
+      );
     }
 
     const tx: Transaction = {

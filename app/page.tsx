@@ -155,7 +155,11 @@ export default function DukaanSaathiApp() {
       const finalAmount = overriddenAmount || pending.amount;
       const finalAmountPaise = Math.round(finalAmount * 100);
 
-      const idempotencyKey = `idemp-${pending.id}-${Date.now()}`;
+      // Key derived only from pending.id (created once when confirmation is created)
+      const idempotencyKey =
+        overriddenAmount && overriddenAmount !== pending.amount
+          ? `idemp-${pending.id}-upd-${finalAmountPaise}`
+          : `idemp-${pending.id}`;
 
       const res = await fetch('/api/transactions', {
         method: 'POST',
@@ -174,6 +178,12 @@ export default function DukaanSaathiApp() {
       const result = await res.json();
 
       if (result.success) {
+        if (result.data.isDuplicate) {
+          setPendingConfirmation(null);
+          await loadDashboardData();
+          return;
+        }
+
         const tx = result.data.transaction;
         const updatedCustomer = result.data.customer;
 

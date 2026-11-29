@@ -12,9 +12,23 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  let body;
   try {
-    const body = await req.json();
-    const updated = await updateShopSettings(body);
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ success: false, error: 'Invalid JSON' }, { status: 400 });
+  }
+
+  try {
+    const allowed: Record<string, unknown> = {};
+    if (typeof body.shopName === 'string') allowed.shopName = body.shopName.trim();
+    if (typeof body.shopkeeperName === 'string') allowed.shopkeeperName = body.shopkeeperName.trim();
+    if (['hi-IN', 'en-IN', 'hinglish'].includes(body.preferredLanguage)) {
+      allowed.preferredLanguage = body.preferredLanguage;
+    }
+    if (typeof body.onboarded === 'boolean') allowed.onboarded = body.onboarded;
+
+    const updated = await updateShopSettings(allowed);
     return NextResponse.json({ success: true, data: updated });
   } catch (error) {
     console.error('Failed to update settings:', error);

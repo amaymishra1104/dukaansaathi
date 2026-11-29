@@ -2,6 +2,10 @@ import { NextResponse } from 'next/server';
 import { resetDemoData } from '@/lib/db';
 
 export async function POST() {
+  if (process.env.ENABLE_DEMO_RESET !== 'true') {
+    return NextResponse.json({ success: false, error: 'Not Found' }, { status: 404 });
+  }
+
   try {
     const data = await resetDemoData();
     return NextResponse.json({

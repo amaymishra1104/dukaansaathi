@@ -11,126 +11,165 @@
       "id": "cust-1",
       "name": "Rahul Sharma",
       "phone": "9876543210",
-      "balancePaise": 200000,
-      "createdAt": "2026-11-26T11:30:36.653Z",
-      "updatedAt": "2026-11-29T11:30:36.785Z"
+      "balancePaise": 150000,
+      "aliases": [
+        "राहुल",
+        "राहुल शर्मा",
+        "rahul"
+      ],
+      "createdAt": "2026-11-26T12:08:28.464Z",
+      "updatedAt": "2026-11-29T10:08:28.464Z"
     },
     {
       "id": "cust-2",
       "name": "Ramesh Patel",
       "phone": "9823456789",
-      "balancePaise": 230000,
-      "createdAt": "2026-11-26T23:30:36.653Z",
-      "updatedAt": "2026-11-29T06:30:36.653Z"
+      "balancePaise": 240000,
+      "aliases": [
+        "रमेश",
+        "रमेश पटेल",
+        "ramesh"
+      ],
+      "createdAt": "2026-11-27T00:08:28.464Z",
+      "updatedAt": "2026-11-29T12:08:28.470Z"
     },
     {
       "id": "cust-3",
       "name": "Priya Verma",
       "phone": "9711223344",
-      "balancePaise": 55000,
-      "createdAt": "2026-11-27T11:30:36.653Z",
-      "updatedAt": "2026-11-29T11:30:36.828Z"
+      "balancePaise": 75000,
+      "aliases": [
+        "प्रिया",
+        "प्रिया वर्मा",
+        "priya"
+      ],
+      "createdAt": "2026-11-27T12:08:28.464Z",
+      "updatedAt": "2026-11-29T00:08:28.464Z"
     },
     {
       "id": "cust-4",
       "name": "Amit Jain",
       "phone": "9988776655",
       "balancePaise": 320000,
-      "createdAt": "2026-11-27T19:30:36.653Z",
-      "updatedAt": "2026-11-29T08:30:36.653Z"
+      "aliases": [
+        "अमित",
+        "अमित जैन",
+        "amit"
+      ],
+      "createdAt": "2026-11-27T20:08:28.464Z",
+      "updatedAt": "2026-11-29T09:08:28.464Z"
     },
     {
       "id": "cust-5",
       "name": "Suresh Gupta",
       "phone": "9123456780",
       "balancePaise": 110000,
-      "createdAt": "2026-11-27T23:30:36.653Z",
-      "updatedAt": "2026-11-29T03:30:36.653Z"
+      "aliases": [
+        "सुरेश",
+        "सुरेश गुप्ता",
+        "suresh"
+      ],
+      "createdAt": "2026-11-28T00:08:28.464Z",
+      "updatedAt": "2026-11-29T04:08:28.464Z"
     },
     {
       "id": "cust-6",
       "name": "Sunita Devi",
       "phone": "9810123456",
       "balancePaise": 45000,
-      "createdAt": "2026-11-28T05:30:36.653Z",
-      "updatedAt": "2026-11-28T20:30:36.653Z"
+      "aliases": [
+        "सुनीता",
+        "सुनीता देवी",
+        "sunita"
+      ],
+      "createdAt": "2026-11-28T06:08:28.464Z",
+      "updatedAt": "2026-11-28T21:08:28.464Z"
     },
     {
       "id": "cust-7",
       "name": "Vikram Singh",
       "phone": "9765432109",
       "balancePaise": 280000,
-      "createdAt": "2026-11-28T11:30:36.653Z",
-      "updatedAt": "2026-11-29T10:30:36.653Z"
+      "aliases": [
+        "विक्रम",
+        "विक्रम सिंह",
+        "vikram"
+      ],
+      "createdAt": "2026-11-28T12:08:28.464Z",
+      "updatedAt": "2026-11-29T11:08:28.464Z"
     },
     {
       "id": "cust-8",
       "name": "Pooja Mehra",
       "phone": "9654321870",
       "balancePaise": 90000,
-      "createdAt": "2026-11-28T15:30:36.653Z",
-      "updatedAt": "2026-11-29T04:30:36.653Z"
+      "aliases": [
+        "पूजा",
+        "पूजा मेहरा",
+        "pooja",
+        "puja"
+      ],
+      "createdAt": "2026-11-28T16:08:28.464Z",
+      "updatedAt": "2026-11-29T05:08:28.464Z"
     },
     {
       "id": "cust-9",
       "name": "Deepak Chawla",
       "phone": "9871122334",
       "balancePaise": 175000,
-      "createdAt": "2026-11-28T17:30:36.653Z",
-      "updatedAt": "2026-11-29T07:30:36.653Z"
+      "aliases": [
+        "दीपक",
+        "दीपक चावला",
+        "deepak"
+      ],
+      "createdAt": "2026-11-28T18:08:28.464Z",
+      "updatedAt": "2026-11-29T08:08:28.464Z"
     },
     {
       "id": "cust-10",
       "name": "Neha Agarwal",
       "phone": "9911998877",
       "balancePaise": 35000,
-      "createdAt": "2026-11-28T23:30:36.653Z",
-      "updatedAt": "2026-11-29T05:30:36.653Z"
+      "aliases": [
+        "नेहा",
+        "नेहा अग्रवाल",
+        "neha"
+      ],
+      "createdAt": "2026-11-29T00:08:28.464Z",
+      "updatedAt": "2026-11-29T06:08:28.464Z"
     },
     {
-      "id": "cust-1795951836865-8f1h",
-      "name": "Mukesh Kumar",
-      "balancePaise": 35000,
-      "createdAt": "2026-11-29T11:30:36.865Z",
-      "updatedAt": "2026-11-29T11:30:36.870Z"
+      "id": "cust-1795954108474-zioe",
+      "name": "Anil Kumar",
+      "balancePaise": 0,
+      "createdAt": "2026-11-29T12:08:28.475Z",
+      "updatedAt": "2026-11-29T12:08:28.475Z"
     }
   ],
   "transactions": [
     {
-      "id": "tx-1795951836870-pxepo",
-      "customerId": "cust-1795951836865-8f1h",
-      "customerName": "Mukesh Kumar",
+      "id": "tx-1795954108470-x96sd",
+      "customerId": "cust-2",
+      "customerName": "Ramesh Patel",
       "type": "CREDIT",
-      "amountPaise": 35000,
-      "previousBalancePaise": 0,
-      "updatedBalancePaise": 35000,
-      "description": "First udhaar for new customer",
-      "timestamp": "2026-11-29T11:30:36.870Z",
-      "idempotencyKey": "test-idemp-003"
+      "amountPaise": 10000,
+      "previousBalancePaise": 230000,
+      "updatedBalancePaise": 240000,
+      "description": "Udhaar",
+      "timestamp": "2026-11-29T12:08:28.470Z",
+      "idempotencyKey": "test-idemp-key-1795954108470"
     },
     {
-      "id": "tx-1795951836828-wnqeb",
-      "customerId": "cust-3",
-      "customerName": "Priya Verma",
-      "type": "PAYMENT",
-      "amountPaise": 20000,
-      "previousBalancePaise": 75000,
-      "updatedBalancePaise": 55000,
-      "description": "Cash repayment received",
-      "timestamp": "2026-11-29T11:30:36.828Z",
-      "idempotencyKey": "test-idemp-002"
-    },
-    {
-      "id": "tx-1795951836785-hybdo",
+      "id": "tx-init-1",
       "customerId": "cust-1",
       "customerName": "Rahul Sharma",
       "type": "CREDIT",
-      "amountPaise": 50000,
-      "previousBalancePaise": 150000,
-      "updatedBalancePaise": 200000,
-      "description": "Voice Udhaar: Atta & Mustard Oil",
-      "timestamp": "2026-11-29T11:30:36.785Z",
-      "idempotencyKey": "test-idemp-001"
+      "amountPaise": 100000,
+      "previousBalancePaise": 0,
+      "updatedBalancePaise": 100000,
+      "description": "Purana Bahi-Khata Opening Balance",
+      "timestamp": "2026-11-26T12:08:28.464Z",
+      "idempotencyKey": "seed-init-1"
     },
     {
       "id": "tx-1",
@@ -141,8 +180,20 @@
       "previousBalancePaise": 100000,
       "updatedBalancePaise": 150000,
       "description": "Atta & Mustard Oil udhaar",
-      "timestamp": "2026-11-29T09:30:36.653Z",
+      "timestamp": "2026-11-29T10:08:28.464Z",
       "idempotencyKey": "seed-tx-1"
+    },
+    {
+      "id": "tx-init-2",
+      "customerId": "cust-2",
+      "customerName": "Ramesh Patel",
+      "type": "CREDIT",
+      "amountPaise": 150000,
+      "previousBalancePaise": 0,
+      "updatedBalancePaise": 150000,
+      "description": "Purana Bahi-Khata Opening Balance",
+      "timestamp": "2026-11-27T00:08:28.464Z",
+      "idempotencyKey": "seed-init-2"
     },
     {
       "id": "tx-2",
@@ -153,8 +204,20 @@
       "previousBalancePaise": 150000,
       "updatedBalancePaise": 230000,
       "description": "Dairy products & spices",
-      "timestamp": "2026-11-29T06:30:36.653Z",
+      "timestamp": "2026-11-29T07:08:28.464Z",
       "idempotencyKey": "seed-tx-2"
+    },
+    {
+      "id": "tx-init-3",
+      "customerId": "cust-3",
+      "customerName": "Priya Verma",
+      "type": "CREDIT",
+      "amountPaise": 125000,
+      "previousBalancePaise": 0,
+      "updatedBalancePaise": 125000,
+      "description": "Purana Bahi-Khata Opening Balance",
+      "timestamp": "2026-11-27T12:08:28.464Z",
+      "idempotencyKey": "seed-init-3"
     },
     {
       "id": "tx-3",
@@ -165,8 +228,20 @@
       "previousBalancePaise": 125000,
       "updatedBalancePaise": 75000,
       "description": "Cash repayment by Priya",
-      "timestamp": "2026-11-28T23:30:36.653Z",
+      "timestamp": "2026-11-29T00:08:28.464Z",
       "idempotencyKey": "seed-tx-3"
+    },
+    {
+      "id": "tx-init-4",
+      "customerId": "cust-4",
+      "customerName": "Amit Jain",
+      "type": "CREDIT",
+      "amountPaise": 200000,
+      "previousBalancePaise": 0,
+      "updatedBalancePaise": 200000,
+      "description": "Purana Bahi-Khata Opening Balance",
+      "timestamp": "2026-11-27T20:08:28.464Z",
+      "idempotencyKey": "seed-init-4"
     },
     {
       "id": "tx-4",
@@ -177,8 +252,44 @@
       "previousBalancePaise": 200000,
       "updatedBalancePaise": 320000,
       "description": "Basmati rice 10kg bag",
-      "timestamp": "2026-11-29T08:30:36.653Z",
+      "timestamp": "2026-11-29T09:08:28.464Z",
       "idempotencyKey": "seed-tx-4"
+    },
+    {
+      "id": "tx-init-5",
+      "customerId": "cust-5",
+      "customerName": "Suresh Gupta",
+      "type": "CREDIT",
+      "amountPaise": 110000,
+      "previousBalancePaise": 0,
+      "updatedBalancePaise": 110000,
+      "description": "Purana Bahi-Khata Opening Balance",
+      "timestamp": "2026-11-28T00:08:28.464Z",
+      "idempotencyKey": "seed-init-5"
+    },
+    {
+      "id": "tx-init-6",
+      "customerId": "cust-6",
+      "customerName": "Sunita Devi",
+      "type": "CREDIT",
+      "amountPaise": 45000,
+      "previousBalancePaise": 0,
+      "updatedBalancePaise": 45000,
+      "description": "Purana Bahi-Khata Opening Balance",
+      "timestamp": "2026-11-28T06:08:28.464Z",
+      "idempotencyKey": "seed-init-6"
+    },
+    {
+      "id": "tx-init-7",
+      "customerId": "cust-7",
+      "customerName": "Vikram Singh",
+      "type": "CREDIT",
+      "amountPaise": 380000,
+      "previousBalancePaise": 0,
+      "updatedBalancePaise": 380000,
+      "description": "Purana Bahi-Khata Opening Balance",
+      "timestamp": "2026-11-28T12:08:28.464Z",
+      "idempotencyKey": "seed-init-7"
     },
     {
       "id": "tx-5",
@@ -189,9 +300,45 @@
       "previousBalancePaise": 380000,
       "updatedBalancePaise": 280000,
       "description": "Google Pay transfer received",
-      "timestamp": "2026-11-29T10:30:36.653Z",
+      "timestamp": "2026-11-29T11:08:28.464Z",
       "idempotencyKey": "seed-tx-5"
+    },
+    {
+      "id": "tx-init-8",
+      "customerId": "cust-8",
+      "customerName": "Pooja Mehra",
+      "type": "CREDIT",
+      "amountPaise": 90000,
+      "previousBalancePaise": 0,
+      "updatedBalancePaise": 90000,
+      "description": "Purana Bahi-Khata Opening Balance",
+      "timestamp": "2026-11-28T16:08:28.464Z",
+      "idempotencyKey": "seed-init-8"
+    },
+    {
+      "id": "tx-init-9",
+      "customerId": "cust-9",
+      "customerName": "Deepak Chawla",
+      "type": "CREDIT",
+      "amountPaise": 175000,
+      "previousBalancePaise": 0,
+      "updatedBalancePaise": 175000,
+      "description": "Purana Bahi-Khata Opening Balance",
+      "timestamp": "2026-11-28T18:08:28.464Z",
+      "idempotencyKey": "seed-init-9"
+    },
+    {
+      "id": "tx-init-10",
+      "customerId": "cust-10",
+      "customerName": "Neha Agarwal",
+      "type": "CREDIT",
+      "amountPaise": 35000,
+      "previousBalancePaise": 0,
+      "updatedBalancePaise": 35000,
+      "description": "Purana Bahi-Khata Opening Balance",
+      "timestamp": "2026-11-29T00:08:28.464Z",
+      "idempotencyKey": "seed-init-10"
     }
   ],
-  "lastResetAt": "2026-11-29T11:30:36.653Z"
+  "lastResetAt": "2026-11-29T12:08:28.464Z"
 }

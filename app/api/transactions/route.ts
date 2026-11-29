@@ -4,7 +4,10 @@ import { getTransactions, executeTransaction, createCustomer, findCustomerByName
 export async function GET(req: NextRequest) {
   try {
     const searchParams = req.nextUrl.searchParams;
-    const limit = parseInt(searchParams.get('limit') || '50', 10);
+    const rawLimit = searchParams.get('limit');
+    const parsedLimit = rawLimit ? parseInt(rawLimit, 10) : 50;
+    const limit = Number.isNaN(parsedLimit) ? 50 : Math.min(200, Math.max(1, parsedLimit));
+
     const customerId = searchParams.get('customerId') || undefined;
     const transactions = await getTransactions(limit, customerId);
     return NextResponse.json({ success: true, data: transactions });
@@ -18,10 +21,19 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  let body;
   try {
-    const body = await req.json();
-    let { customerId } = body;
-    const { customerName, type, amountPaise, description, idempotencyKey } = body;
+    body = await req.json();
+  } catch {
+    return NextResponse.json(
+      { success: false, error: 'Invalid JSON' },
+      { status: 400 }
+    );
+  }
+
+  try {
+    let { customerId } = body || {};
+    const { customerName, type, amountPaise, description, idempotencyKey } = body || {};
 
     if (!type || (type !== 'CREDIT' && type !== 'PAYMENT')) {
       return NextResponse.json(
@@ -30,15 +42,20 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!amountPaise || typeof amountPaise !== 'number' || amountPaise <= 0) {
+    if (
+      typeof amountPaise !== 'number' ||
+      !Number.isSafeInteger(amountPaise) ||
+      amountPaise <= 0 ||
+      amountPaise > 100000000
+    ) {
       return NextResponse.json(
-        { success: false, error: 'Valid positive amount in paise is required' },
+        { success: false, error: 'Amount must be a positive integer up to 100,000,000 paise' },
         { status: 400 }
       );
     }
 
     // Auto-create customer if customerId not provided but customerName is provided
-    if (!customerId && customerName) {
+    if (!customerId && customerName && typeof customerName === 'string') {
       const existing = await findCustomerByName(customerName);
       if (existing) {
         customerId = existing.id;
@@ -74,6 +91,12 @@ export async function POST(req: NextRequest) {
   } catch (error: unknown) {
     console.error('Failed to execute transaction:', error);
     const message = error instanceof Error ? error.message : 'Transaction execution failed';
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    if (message.includes('not found')) {
+      return NextResponse.json({ success: false, error: 'Customer not found' }, { status: 404 });
+    }
+    if (message.includes('exceeds') || message.includes('Invalid amount') || message.includes('invariant')) {
+      return NextResponse.json({ success: false, error: message }, { status: 400 });
+    }
+    return NextResponse.json({ success: false, error: 'Transaction execution failed' }, { status: 500 });
   }
 }
