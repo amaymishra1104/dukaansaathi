@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "seed": "tsx scripts/seed.ts",
-    "test": "node --import tsx --test tests/parser.test.ts tests/api-validation.test.ts tests/concurrency.test.ts"
+    "test": "node --import tsx --test tests/parser.test.ts tests/api-validation.test.ts tests/concurrency.test.ts tests/http-routes.test.ts"
   },
   "dependencies": {
     "canvas-confetti": "^1.9.4",
