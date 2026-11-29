@@ -145,6 +145,19 @@ function isDoVerb(tokens: string[], index: number): boolean {
   const t = tokens[index].toLowerCase();
   if (t !== 'do' && t !== 'दो') return false;
 
+  // If followed by a multiplier, number word, digit, or currency word, it is the number 2, not a verb
+  if (index + 1 < tokens.length) {
+    const next = tokens[index + 1].toLowerCase();
+    if (
+      MULTIPLIERS[next] !== undefined ||
+      BASE_NUMBER_WORDS[next] !== undefined ||
+      /^\d+/.test(next) ||
+      ['rupaye', 'rupayee', 'rupya', 'rupees', 'rs', 'रुपये', 'रुपया'].includes(next)
+    ) {
+      return false;
+    }
+  }
+
   if (index > 0) {
     const prev = tokens[index - 1].toLowerCase();
     if (['kar', 'de', 'likh', 'bata', 'rakh', 'mat', 'aur', 'wapas', 'add'].includes(prev)) {
@@ -172,26 +185,9 @@ function isBaseNumberOrMultiplierToken(token: string): boolean {
   );
 }
 
-function isAdditiveConjunction(tokens: string[], index: number): boolean {
-  const t = tokens[index].toLowerCase();
-  if (t !== 'aur' && t !== 'and' && t !== 'और') return false;
-  if (index === 0 || index >= tokens.length - 1) return false;
-
-  // Previous and next tokens must be base numbers, multipliers, or fractions
-  if (!isBaseNumberOrMultiplierToken(tokens[index - 1])) return false;
-  if (!isBaseNumberOrMultiplierToken(tokens[index + 1])) return false;
-
-  return true;
-}
-
 function isNumberToken(tokens: string[], index: number): boolean {
   const t = tokens[index].toLowerCase();
   if (isDoVerb(tokens, index)) return false;
-
-  if (t === 'aur' || t === 'and' || t === 'और') {
-    return isAdditiveConjunction(tokens, index);
-  }
-
   return isBaseNumberOrMultiplierToken(t);
 }
 
@@ -214,11 +210,6 @@ function parseTokenSpan(tokens: string[]): number | null {
 
   while (i < tokens.length) {
     const raw = tokens[i].toLowerCase();
-
-    if (raw === 'aur' || raw === 'and' || raw === 'और') {
-      i++;
-      continue;
-    }
 
     const kMatch = raw.match(/^(\d+(?:\.\d+)?)k$/i);
     if (kMatch) {
@@ -339,26 +330,104 @@ export function extractAmountsDetails(text: string): AmountDetailsResult {
     }
   }
 
-  const spans: string[][] = [];
-  let currentSpan: string[] = [];
+  interface RawSpan {
+    tokens: string[];
+    startIndex: number;
+    endIndex: number;
+    value: number;
+  }
+
+  function getSpanUnitMultiplier(tokens: string[]): number {
+    if (tokens.length === 0) return 1;
+    const lastTok = tokens[tokens.length - 1].toLowerCase();
+    return MULTIPLIERS[lastTok] || 1;
+  }
+
+  const rawSpans: RawSpan[] = [];
+  let curTokens: string[] = [];
+  let curStart = -1;
 
   for (let i = 0; i < rawTokens.length; i++) {
     if (isNumberToken(rawTokens, i)) {
-      currentSpan.push(rawTokens[i]);
+      if (curTokens.length === 0) {
+        curStart = i;
+      }
+      curTokens.push(rawTokens[i]);
     } else {
-      if (currentSpan.length > 0) {
-        spans.push(currentSpan);
-        currentSpan = [];
+      if (curTokens.length > 0) {
+        const val = parseTokenSpan(curTokens);
+        if (val !== null && val > 0) {
+          rawSpans.push({
+            tokens: curTokens,
+            startIndex: curStart,
+            endIndex: i - 1,
+            value: val,
+          });
+        }
+        curTokens = [];
+        curStart = -1;
       }
     }
   }
-  if (currentSpan.length > 0) {
-    spans.push(currentSpan);
+  if (curTokens.length > 0) {
+    const val = parseTokenSpan(curTokens);
+    if (val !== null && val > 0) {
+      rawSpans.push({
+        tokens: curTokens,
+        startIndex: curStart,
+        endIndex: rawTokens.length - 1,
+        value: val,
+      });
+    }
   }
 
-  const values: number[] = spans
-    .map((s) => parseTokenSpan(s))
-    .filter((v): v is number => v !== null && v > 0);
+  // Combine spans connected by "aur" / "and" / "और" ONLY if the second part is a valid continuation
+  const mergedSpans: RawSpan[] = [];
+  let sIdx = 0;
+
+  while (sIdx < rawSpans.length) {
+    let current = rawSpans[sIdx];
+
+    while (sIdx + 1 < rawSpans.length) {
+      const next = rawSpans[sIdx + 1];
+      const isDirectlyJoinedByAur =
+        next.startIndex === current.endIndex + 2 &&
+        ['aur', 'and', 'और'].includes(rawTokens[current.endIndex + 1].toLowerCase());
+
+      if (isDirectlyJoinedByAur) {
+        const unitA = getSpanUnitMultiplier(current.tokens);
+        const isValidContinuation = unitA > 1 && next.value < unitA;
+
+        if (isValidContinuation) {
+          current = {
+            tokens: [...current.tokens, rawTokens[current.endIndex + 1], ...next.tokens],
+            startIndex: current.startIndex,
+            endIndex: next.endIndex,
+            value: current.value + next.value,
+          };
+          sIdx++;
+        } else {
+          // Not a valid continuation! e.g. "paanch sau aur do sau" or "100 aur 200"
+          // Must return a clarifying question ("Kul kitna: 500 ya 700?"), never drop a number silently
+          const sum = current.value + next.value;
+          return {
+            amount: null,
+            amountPaise: null,
+            isAmbiguous: true,
+            ambiguityPrompt: `Kul kitna: ${current.value} ya ${sum}?`,
+            isRejected: false,
+          };
+        }
+      } else {
+        break;
+      }
+    }
+
+    mergedSpans.push(current);
+    sIdx++;
+  }
+
+  const values: number[] = mergedSpans.map((s) => s.value).filter((v) => v > 0);
 
   if (values.length > 1) {
     const isCorrection =
@@ -703,10 +772,32 @@ export function parseSpeechIntent(
     };
   }
 
+  // Zero-debt statement: "Rahul owes me nothing" -> CHECK_BALANCE or ask, never ADD_CREDIT
+  const isZeroDebtStatement =
+    /\bowes\s+(?:me\s+)?(?:nothing|zero|nil|shunya|no\s+money)\b/i.test(lower) ||
+    /\b(?:nothing|zero|nil)\s*(?:owed|due|baaki)\b/i.test(lower) ||
+    /\b(?:baaki|udhaar)\s*(?:kuch\s*nahi|zero|shunya|nahi)\s*hai\b/i.test(lower);
+
+  if (isZeroDebtStatement) {
+    const custRes = extractCustomerName(text, knownCustomers);
+    const cName = custRes.matchedCustomer?.name || custRes.customerName;
+    return {
+      intent: 'CHECK_BALANCE',
+      customerName: cName,
+      matchedCustomer: custRes.matchedCustomer,
+      rawText: text,
+      confidence: 0.9,
+      requiresConfirmation: false,
+      proposedReply: custRes.matchedCustomer
+        ? `${custRes.matchedCustomer.name} ka hisab dekh rahe hain.`
+        : 'Kripya customer ka naam batayein.',
+    };
+  }
+
   // Extract amount details using tokenizer
   const amountDetails = extractAmountsDetails(text);
 
-  // If multi-amount ambiguity detected
+  // If multi-amount ambiguity detected (including non-continuation "aur" like "paanch sau aur do sau", "100 aur 200")
   if (amountDetails.isAmbiguous) {
     return {
       intent: 'UNKNOWN',
@@ -714,7 +805,7 @@ export function parseSpeechIntent(
       confidence: 0,
       requiresConfirmation: false,
       clarificationPrompt: amountDetails.ambiguityPrompt || 'Kripya ek baar mein ek hi entry boliye.',
-      proposedReply: 'Kripya ek baar mein ek hi grahak ka hisab boliye.',
+      proposedReply: amountDetails.ambiguityPrompt || 'Kripya ek baar mein ek hi grahak ka hisab boliye.',
     };
   }
 
@@ -730,9 +821,87 @@ export function parseSpeechIntent(
     };
   }
 
+  // Shopkeeper owes customer: "I owe Rahul 600", "main Rahul ko 600 dena hai"
+  // Shopkeeper liability is NOT customer udhaar. Return clarifying question.
+  const isShopkeeperOwes =
+    /\bi\s+owe\b/i.test(lower) ||
+    /\b(?:main|maine|mujhe|mere\s*ko|hum|humne|humein)\s+.*?\b(?:ko)\b.*?\b(?:dena\s+hai|dena\s+padega|chukana\s+hai|banta\s+hai)\b/i.test(lower) ||
+    /\bmain\s+[a-zA-Z\u0900-\u097F]+\s+ko\s+.*?\bdena\s+hai\b/i.test(lower);
+
+  if (isShopkeeperOwes) {
+    const custRes = extractCustomerName(text, knownCustomers);
+    const cName = custRes.matchedCustomer?.name || custRes.customerName || 'customer';
+    return {
+      intent: 'UNKNOWN',
+      customerName: custRes.matchedCustomer?.name || custRes.customerName,
+      matchedCustomer: custRes.matchedCustomer,
+      amount: amountDetails.amount || undefined,
+      amountPaise: amountDetails.amountPaise || undefined,
+      rawText: text,
+      confidence: 0.3,
+      requiresConfirmation: false,
+      clarificationPrompt: `Aapko ${cName} ko paise dene hain? DukaanSaathi sirf customer ka udhaar/jama likhta hai. Kripya confirm karein.`,
+      proposedReply: `Aapko ${cName} ko paise dene hain? Kripya confirm karein.`,
+    };
+  }
+
+  // "Paid 500 to Rahul": Ambiguous who paid whom -> ask who paid whom
+  // "Received 500 from Rahul" stays a payment
+  const isPaidTo =
+    /^\s*paid\b.*?\bto\b/i.test(lower) ||
+    /\bpaid\s+\d+.*?\bto\b/i.test(lower) ||
+    /\bpaid\b.*?\bto\s+[a-zA-Z\u0900-\u097F]+/i.test(lower);
+
+  if (isPaidTo) {
+    const custRes = extractCustomerName(text, knownCustomers);
+    const cName = custRes.matchedCustomer?.name || custRes.customerName || 'customer';
+    return {
+      intent: 'UNKNOWN',
+      customerName: custRes.matchedCustomer?.name || custRes.customerName,
+      matchedCustomer: custRes.matchedCustomer,
+      amount: amountDetails.amount || undefined,
+      amountPaise: amountDetails.amountPaise || undefined,
+      rawText: text,
+      confidence: 0.3,
+      requiresConfirmation: false,
+      clarificationPrompt: `Kisne kisko payment di? Aapne ${cName} ko diye ya ${cName} ne aapko diye?`,
+      proposedReply: `Kisne kisko payment di? Aapne ${cName} ko diye ya ${cName} ne aapko diye?`,
+    };
+  }
+
+  // Check for negation near transaction verbs: "nahi dena", "wapas nahi kiye", "nahi diya", "mat karo",
+  // "dia nahi", "de di nahi", "add mat karo", "jod mat do", etc.
+  const isNegated =
+    // Negation word directly preceding verb
+    /(?:nahi|nahin|mat|not)\s*(?:diya|diye|dia|de\s*di|de\s*dia|de\s*diye|de\s*dee|dena|do|kiye|kiya|karna|karo|kar\s*do|likho|likh|likhna|chahiye|lena|mile|mila|wapas|add|jod)/i.test(lower) ||
+    // Verb directly preceding negation word: "dia nahi", "de di nahi", "diye nahi", "diya nahi", "add nahi", "jod nahi"
+    /(?:diya|diye|dia|de\s*di|de\s*dia|de\s*diye|de\s*dee|kiye|kiya|dena|do|karna|karo|likh|likho|likhna|wapas|jama|udhaar|credit)\s*(?:nahi|nahin|mat|not)/i.test(lower) ||
+    // Verb with embedded negation: "add mat karo", "add nahi karo", "jod mat do", "jod nahi do"
+    /\b(?:add|jod|likh|de)\s*(?:nahi|nahin|mat|not)\s*(?:karo|kar|kar\s*do|do|diya|dia|diye|dena)?/i.test(lower) ||
+    // General negation near udhaar/jama/credit/wapas
+    /(?:nahi|nahin|mat|not)\s*(?:udhaar|jama|credit|wapas)/i.test(lower) ||
+    /(?:wapas|jama|udhaar|credit)\s*(?:nahi|nahin|mat|not)/i.test(lower);
+
+  if (isNegated) {
+    return {
+      intent: 'UNKNOWN',
+      rawText: text,
+      confidence: 0.4,
+      requiresConfirmation: false,
+      clarificationPrompt: 'Aapne mana kiya hai ya entry nahi karni? Kripya saaf batayein.',
+      proposedReply: 'Entry cancel karni hai ya kuch aur likhna hai?',
+    };
+  }
+
+  const custExtraction = extractCustomerName(text, knownCustomers);
+  const hasCustomer = Boolean(custExtraction.customerName || custExtraction.matchedCustomer);
+
   // Update amount command during confirmation, e.g. "700 kar do", "saat sau kar do", "nahi nahi, 700 kar do"
+  // Must NOT trigger if customer name is present or transaction verbs are present
   const isUpdateAmount =
-    !/(?:udhaar|credit|jama|baaki|hisab|add\s*kar)/i.test(lower) &&
+    !isNegated &&
+    !hasCustomer &&
+    !/(?:udhaar|credit|jama|baaki|hisab|add|jod|likh|ko|ne|se|dia|diye|diya)/i.test(lower) &&
     (/(?:amount|rupaye|rupees|paise)\s*.*?(?:kar\s*do|karo|change)/i.test(lower) ||
       /(?:nahi|not)[^\w\d]*(?:nahi)?[^\w\d]*.*?(?:kar\s*do|karo)/i.test(lower) ||
       /^(?:amount|change\s+to\s+)?(?:nahi\s+)?(?:[a-zA-Z\d\s]+)\s+(?:kar\s*do|karo)$/i.test(lower));
@@ -747,23 +916,6 @@ export function parseSpeechIntent(
       confidence: 0.95,
       requiresConfirmation: true,
       proposedReply: `Amount badal kar ${hindiWords} rupaye (${amountDetails.amount.toLocaleString('en-IN')}) kar doon?`,
-    };
-  }
-
-  // Check for negation near transaction verbs: "nahi dena", "wapas nahi kiye", "nahi diya", "mat karo", etc.
-  const isNegated =
-    /(?:nahi|nahin|mat)\s*(?:diya|diye|dena|do|kiye|kiya|karna|likho|likhna|chahiye|lena|mile|mila|wapas)/i.test(lower) ||
-    /(?:wapas|jama|udhaar|credit)\s*(?:nahi|nahin|mat)/i.test(lower) ||
-    /(?:nahi|nahin)\s*(?:udhaar|jama|credit|wapas)/i.test(lower);
-
-  if (isNegated) {
-    return {
-      intent: 'UNKNOWN',
-      rawText: text,
-      confidence: 0.4,
-      requiresConfirmation: false,
-      clarificationPrompt: 'Aapne mana kiya hai ya entry nahi karni? Kripya saaf batayein.',
-      proposedReply: 'Entry cancel karni hai ya kuch aur likhna hai?',
     };
   }
 
