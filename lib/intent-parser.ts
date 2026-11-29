@@ -578,7 +578,9 @@ export function extractCustomerName(
     const allAliases = [cName, cFirst, ...(cust.aliases || []).map((a) => a.toLowerCase().normalize('NFC'))];
 
     for (const alias of allAliases) {
-      const match = textLower.match(new RegExp(`(?:^|\\s|[\\u0900-\\u097F])${alias}\\s+(ko|ne|se|ka|ki|ke|को|ने|से|का|की|के)(?:$|\\s|[\\u0900-\\u097F]|\\b)`, 'i'));
+      const match =
+        textLower.match(new RegExp(`(?:^|\\s|[\\u0900-\\u097F])${alias}\\s+(ko|ne|se|ka|ki|ke|को|ने|से|का|की|के)(?:$|\\s|[\\u0900-\\u097F]|\\b)`, 'i')) ||
+        textTransliterated.match(new RegExp(`(?:^|\\s)${alias}\\s+(ko|ne|se|ka|ki|ke)(?:$|\\s|\\b)`, 'i'));
       if (match) {
         const m = match[1].toLowerCase();
         if (m === 'ko' || m === 'को') marker = 'ko';
@@ -754,10 +756,12 @@ export function parseSpeechIntent(
     };
   }
 
-  // Check balance query
+  // Check balance query: "Deepak ka hisab dikhao", "Deepak ka hisab batao", "अमित का हिसाब बताओ", etc.
   if (
-    /(kitna|kitne)\s*(udhaar|baaki|baki|paisa|rupaye|balance)/i.test(lower) ||
-    /(balance\s*(check|batao|kitna)|hisab\s*batao|how\s*much\s*(does|owe|due))/i.test(lower)
+    /(kitna|kitne|कितना|कितने)\s*(udhaar|baaki|baki|paisa|rupaye|balance|उधार|बाकी|रुपये)/i.test(lower) ||
+    /(balance\s*(check|batao|dikhao|kitna)|how\s*much\s*(does|owe|due))/i.test(lower) ||
+    /(hisab|hisab-kitab|khata|हिसाब|खाता)\s*(dikhao|batao|dikhayein|bataiye|dekho|check|दिखाओ|बताओ|दिखाइए|बताइए)/i.test(lower) ||
+    /(?:ka|ki|ke|का|की|के)\s*(?:hisab|हिसाब)/i.test(lower)
   ) {
     const { customerName, matchedCustomer } = extractCustomerName(text, knownCustomers);
     return {

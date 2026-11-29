@@ -179,6 +179,24 @@ describe('Stage 0: Intent & Number Parser Test Suite', () => {
     assert.strictEqual(res.customerName, 'Priya Verma');
   });
 
+  test('"Deepak ka hisab dikhao" -> CHECK_BALANCE, Deepak Chawla', () => {
+    const res = parseSpeechIntent('Deepak ka hisab dikhao', seedCustomers);
+    assert.strictEqual(res.intent, 'CHECK_BALANCE');
+    assert.strictEqual(res.customerName, 'Deepak Chawla');
+  });
+
+  test('"Deepak ka hisab batao" -> CHECK_BALANCE, Deepak Chawla', () => {
+    const res = parseSpeechIntent('Deepak ka hisab batao', seedCustomers);
+    assert.strictEqual(res.intent, 'CHECK_BALANCE');
+    assert.strictEqual(res.customerName, 'Deepak Chawla');
+  });
+
+  test('"अमित का हिसाब बताओ" -> CHECK_BALANCE, Amit Jain', () => {
+    const res = parseSpeechIntent('अमित का हिसाब बताओ', seedCustomers);
+    assert.strictEqual(res.intent, 'CHECK_BALANCE');
+    assert.strictEqual(res.customerName, 'Amit Jain');
+  });
+
   test('"Rahul ka kitna udhaar baaki hai" -> CHECK_BALANCE, Rahul Sharma', () => {
     const res = parseSpeechIntent('Rahul ka kitna udhaar baaki hai', seedCustomers);
     assert.strictEqual(res.intent, 'CHECK_BALANCE');
