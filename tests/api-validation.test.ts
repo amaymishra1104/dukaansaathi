@@ -1,6 +1,13 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert';
-import { executeTransaction, createCustomer, loadStore } from '../lib/db';
+import './setup';
+import {
+  executeTransaction,
+  createCustomer,
+  findCustomerByName,
+  getCustomerById,
+} from '../lib/db';
+import { enforceTestDatabaseIsolation } from './setup';
 
 describe('Stage 4: Server Validation & Idempotency Invariants', () => {
   test('executeTransaction rejects fractional paise', async () => {
@@ -47,14 +54,18 @@ describe('Stage 4: Server Validation & Idempotency Invariants', () => {
   });
 
   test('executeTransaction rejects overpayment without silently clamping', async () => {
-    const store = loadStore();
-    const rahul = store.customers.find((c) => c.name === 'Rahul Sharma')!;
-    const excessiveAmount = rahul.balancePaise + 10000;
+    let rahul = await findCustomerByName('Rahul Sharma');
+    if (!rahul) {
+      rahul = await createCustomer('Rahul Sharma', '9876543210');
+    }
+    const freshRahul = await getCustomerById(rahul.id);
+    assert.ok(freshRahul, 'Rahul Sharma must exist');
+    const excessiveAmount = freshRahul.balancePaise + 10000;
 
     await assert.rejects(
       async () => {
         await executeTransaction({
-          customerId: rahul.id,
+          customerId: freshRahul.id,
           type: 'PAYMENT',
           amountPaise: excessiveAmount,
         });
@@ -66,9 +77,13 @@ describe('Stage 4: Server Validation & Idempotency Invariants', () => {
   });
 
   test('Idempotency: Re-submitting identical idempotencyKey returns isDuplicate', async () => {
-    const store = loadStore();
-    const cust = store.customers.find((c) => c.name === 'Ramesh Patel')!;
-    const balBefore = cust.balancePaise;
+    let cust = await findCustomerByName('Ramesh Patel');
+    if (!cust) {
+      cust = await createCustomer('Ramesh Patel', '9823456789');
+    }
+    const freshCust = await getCustomerById(cust.id);
+    assert.ok(freshCust, 'Customer must exist');
+    const balBefore = freshCust.balancePaise;
     const testKey = `test-idemp-key-${Date.now()}`;
 
     const res1 = await executeTransaction({
@@ -106,5 +121,32 @@ describe('Stage 4: Server Validation & Idempotency Invariants', () => {
     const c1 = await createCustomer('Anil   Kumar');
     const c2 = await createCustomer('anil kumar');
     assert.strictEqual(c1.id, c2.id);
+  });
+
+  test('Test isolation: refuses to run if DATABASE_URL is not localhost and does not contain test', () => {
+    const origUrl = process.env.DATABASE_URL;
+    try {
+      process.env.DATABASE_URL = 'postgres://prod-db.aws.com:5432/khata_production';
+      assert.throws(
+        () => {
+          enforceTestDatabaseIsolation();
+        },
+        /TEST ISOLATION GUARD/
+      );
+
+      // Allows localhost
+      process.env.DATABASE_URL = 'postgres://localhost:5432/my_db';
+      assert.doesNotThrow(() => enforceTestDatabaseIsolation());
+
+      // Allows 127.0.0.1
+      process.env.DATABASE_URL = 'postgres://127.0.0.1:5432/my_db';
+      assert.doesNotThrow(() => enforceTestDatabaseIsolation());
+
+      // Allows database named with test
+      process.env.DATABASE_URL = 'postgres://db.internal:5432/dukaansaathi_test';
+      assert.doesNotThrow(() => enforceTestDatabaseIsolation());
+    } finally {
+      process.env.DATABASE_URL = origUrl;
+    }
   });
 });

@@ -1,5 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert';
+import './setup';
 import {
   createCustomer,
   getCustomerById,
