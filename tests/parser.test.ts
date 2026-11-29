@@ -324,5 +324,15 @@ describe('Stage 0: Intent & Number Parser Test Suite', () => {
       }
       assert.ok(countTested >= 198, `Tested at least 198 combinations (actual: ${countTested})`);
     });
+
+    test('"Rahul 500" (no verb) asks whether credit or payment rather than guessing', () => {
+      const res = parseSpeechIntent('Rahul 500', seedCustomers);
+      assert.strictEqual(res.intent, 'UNKNOWN');
+      assert.strictEqual(res.requiresConfirmation, false);
+      assert.strictEqual(
+        res.clarificationPrompt,
+        'Rahul ko udhaar likhna hai ya Rahul ne jama kiye?'
+      );
+    });
   });
 });

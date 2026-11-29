@@ -909,7 +909,30 @@ export function parseSpeechIntent(
     };
   }
 
-  if (isCredit || (amount && (customerName || matchedCustomer))) {
+  // Direction guessing prevention: if neither credit nor payment was explicitly signaled,
+  // do not guess ADD_CREDIT. Return clarifying question.
+  if (!isCredit && !isPayment) {
+    if ((customerName || matchedCustomer) && amount) {
+      const cName = matchedCustomer?.name || customerName!;
+      const promptName = matchedCustomer
+        ? (lower.includes(matchedCustomer.name.toLowerCase()) ? matchedCustomer.name : matchedCustomer.name.split(' ')[0])
+        : customerName!;
+      return {
+        intent: 'UNKNOWN',
+        customerName: cName,
+        matchedCustomer,
+        amount: amount || undefined,
+        amountPaise: amountPaise || undefined,
+        rawText: text,
+        confidence: 0.4,
+        requiresConfirmation: false,
+        clarificationPrompt: `${promptName} ko udhaar likhna hai ya ${promptName} ne jama kiye?`,
+        proposedReply: `${promptName} ko udhaar likhna hai ya ${promptName} ne jama kiye?`,
+      };
+    }
+  }
+
+  if (isCredit) {
     if (!amount) {
       return {
         intent: 'ADD_CREDIT',
