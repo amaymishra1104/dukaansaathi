@@ -1,0 +1,120 @@
+1
+00:00:00,500 --> 00:00:08,612
+Welcome to DukaanSaathi, the voice-first AI khata assistant designed for millions of local kirana store owners across India.
+
+2
+00:00:09,012 --> 00:00:22,068
+For generations, shopkeepers have relied on paper khatas and manual registers. But paper books get lost, ink spills, and handwritten entries cause bitter disputes with customers at closing time.
+
+3
+00:00:22,468 --> 00:00:34,012
+Most shopkeepers find complicated modern accounting software intimidating. DukaanSaathi solves this with one simple philosophy: If you can speak, you can manage your business.
+
+4
+00:00:34,412 --> 00:00:44,036
+Here is the DukaanSaathi dashboard for Shree Ganesh Kirana Store, run by Ramesh Ji. It works seamlessly in Hindi, Hinglish, and English.
+
+5
+00:00:44,436 --> 00:00:52,212
+At a glance, the shopkeeper sees total outstanding credit, active customer count, today's credit given, and cash collections.
+
+6
+00:00:52,612 --> 00:00:59,116
+Below, we have the customer directory, top debtors alerts, and the full transaction audit ledger.
+
+7
+00:00:59,516 --> 00:01:16,460
+At the center is our voice console with the glowing microphone. Please note: in this automated demo, I will type the exact voice transcripts into the fallback input. Here I type what the microphone would hear; on a phone, the shopkeeper simply speaks naturally.
+
+8
+00:01:16,860 --> 00:01:25,860
+Let us see our first happy-path transaction. Customer Rahul Sharma buys five hundred rupees worth of daily groceries on credit.
+
+9
+00:01:26,260 --> 00:01:37,420
+The shopkeeper says: Rahul ko paanch sau rupaye udhaar de do. DukaanSaathi instantly extracts the customer Rahul Sharma, the amount five hundred rupees, and the credit intent.
+
+10
+00:01:37,820 --> 00:01:50,612
+Crucially, DukaanSaathi never writes silently. It displays a crystal-clear confirmation modal showing current balance fifteen hundred rupees, five hundred added, and projected balance two thousand rupees.
+
+11
+00:01:51,012 --> 00:02:03,252
+The shopkeeper clicks Save Karo, or simply speaks 'Haan save karo'. The transaction is committed, our digital Soundbox chimes, confetti celebrates, and Rahul's balance updates in real time.
+
+12
+00:02:03,652 --> 00:02:10,732
+Next, Priya Verma comes to repay two hundred rupees. The shopkeeper speaks: Priya ne do sau rupaye diye.
+
+13
+00:02:11,132 --> 00:02:24,020
+DukaanSaathi identifies the payment intent and customer Priya Verma. We see her balance decrease from seven hundred fifty to five hundred fifty rupees. With one click, it is verified and saved.
+
+14
+00:02:24,420 --> 00:02:31,476
+Now, let us examine DukaanSaathi's critical differentiator: absolute refusal to guess financial numbers.
+
+15
+00:02:31,876 --> 00:02:48,148
+First, Negation Safety. If the shopkeeper says: Rahul ko paanch sau udhaar nahi dena. A naive parser might see Rahul and five hundred and write credit. DukaanSaathi detects negation, refuses to record, and asks for clarification.
+
+16
+00:02:48,548 --> 00:03:03,140
+Second, Direction Safety. If the shopkeeper mutters: Rahul paanch sau, with no verb. Is it credit or cash deposit? DukaanSaathi refuses to guess, asking: Rahul ko udhaar likhna hai ya Rahul ne jama kiye?
+
+17
+00:03:03,540 --> 00:03:22,212
+Third, Speech Glitch Repeats. In noisy markets, speech recognition often duplicates numbers: Rahul ko 500 500 udhaar. Ordinary parsers dangerously sum this to one thousand! DukaanSaathi catches the repetition and asks: Kul kitna: 500 ya 1000?
+
+18
+00:03:22,612 --> 00:03:29,836
+Every unclear or ambiguous phrase safely prompts a clarifying question, never writing wrong money to the ledger.
+
+19
+00:03:30,236 --> 00:03:37,316
+DukaanSaathi natively supports pure Devanagari script. Let us ask for a balance inquiry in Hindi: अमित का हिसाब बताओ.
+
+20
+00:03:37,716 --> 00:03:44,892
+DukaanSaathi parses the Devanagari query and retrieves Amit Jain's exact balance without modifying any data.
+
+21
+00:03:45,292 --> 00:03:52,540
+Now, what if a new customer visits? The shopkeeper says: Naya grahak Vikram Singh ko teen sau udhaar.
+
+22
+00:03:52,940 --> 00:04:03,428
+DukaanSaathi highlights this as a New Customer confirmation, allowing the shopkeeper to create Vikram Singh's account and record three hundred rupees credit in one seamless action.
+
+23
+00:04:03,828 --> 00:04:08,700
+Behind this delightful UI lies enterprise-grade financial engineering.
+
+24
+00:04:09,100 --> 00:04:18,292
+Every monetary calculation is handled strictly in integer paise. There are zero floating-point rounding errors anywhere in the application.
+
+25
+00:04:18,692 --> 00:04:27,308
+Balance updates utilize atomic database operations and row-level locks, eliminating race conditions even with simultaneous entries.
+
+26
+00:04:27,708 --> 00:04:37,068
+Furthermore, every transaction uses idempotency keys, guaranteeing that network retries or double taps will never duplicate a financial entry.
+
+27
+00:04:37,468 --> 00:04:45,316
+Let us refresh the page. Every balance, customer record, and audit entry reloads with rock-solid persistence.
+
+28
+00:04:45,716 --> 00:04:57,404
+In the spirit of honest engineering: high-noise market environments require a quality microphone or dedicated noise cancellation, and local regional dialect models are currently being expanded.
+
+29
+00:04:57,804 --> 00:05:08,076
+Our upcoming roadmap includes automated WhatsApp audio receipts for customers, offline SQLite sync for rural connectivity, and biometric voice-print authorization.
+
+30
+00:05:08,476 --> 00:05:18,820
+Thank you for watching! DukaanSaathi is fully tested and open-source on GitHub at github dot com slash amaymishra1104 slash dukaansaathi.
+
