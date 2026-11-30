@@ -53,7 +53,7 @@ const BASE_NUMBER_WORDS: Record<string, number> = {
   'adhtis': 38, 'adhtees': 38, 'अड़तीस': 38,
   'untalis': 39, 'unchalis': 39, 'untalees': 39, 'उनतालीस': 39, 'उनचालीस': 39,
   // 40-49
-  'chalis': 40, 'chaalis': 40, 'forty': 40, 'चालीस': 40,
+  'chalis': 40, 'chaalis': 40, 'chalees': 40, 'forty': 40, 'चालीस': 40,
   'iktalis': 41, 'iktalees': 41, 'इकतालीस': 41,
   'bayalis': 42, 'bayalees': 42, 'बयालीस': 42,
   'tetalis': 43, 'tentalees': 43, 'taitalis': 43, 'तैंतालीस': 43,
@@ -141,34 +141,41 @@ export function normalizeDevanagariAndPunct(str: string): string {
   return res;
 }
 
+const VERB_DO_PREFIXES = new Set([
+  'de', 'udhaar', 'likh', 'kar', 'add',
+  'bata', 'rakh', 'mat', 'wapas', 'jod', 'chhod',
+  'दे', 'उधार', 'लिख', 'कर', 'ऐड',
+  'बता', 'रख', 'मत', 'वापस', 'जोड़', 'छोड़',
+]);
+
+const CURRENCY_WORDS = new Set([
+  'rupaye', 'rupayee', 'rupya', 'rupay', 'rupee', 'rupees', 'rs', 're', 'inr', 'paisa', 'paise',
+  'रुपये', 'रुपया', 'रुपए', 'रु', 'पैसे', 'पैसा',
+]);
+
+const MULTIPLIER_WORDS = new Set([
+  'sau', 'so', 'hundred', 'सौ',
+  'hazaar', 'hazar', 'thousand', 'k', 'हजार', 'हज़ार',
+  'lakh', 'laakh', 'लाख',
+  'crore', 'करोड़', 'करोड',
+]);
+
 function isDoVerb(tokens: string[], index: number): boolean {
   const t = tokens[index].toLowerCase();
   if (t !== 'do' && t !== 'दो') return false;
 
-  // If followed by a multiplier, number word, digit, or currency word, it is the number 2, not a verb
-  if (index + 1 < tokens.length) {
-    const next = tokens[index + 1].toLowerCase();
-    if (
-      MULTIPLIERS[next] !== undefined ||
-      BASE_NUMBER_WORDS[next] !== undefined ||
-      /^\d+/.test(next) ||
-      ['rupaye', 'rupayee', 'rupya', 'rupees', 'rs', 'रुपये', 'रुपया'].includes(next)
-    ) {
-      return false;
+  // Approach: treat "do" as a verb when it directly follows "de", "udhaar", "likh", "kar", or "add", or is the last token.
+  if (index > 0) {
+    const prev = tokens[index - 1].toLowerCase();
+    if (VERB_DO_PREFIXES.has(prev)) {
+      return true;
     }
   }
 
-  if (index > 0) {
-    const prev = tokens[index - 1].toLowerCase();
-    if (['kar', 'de', 'likh', 'bata', 'rakh', 'mat', 'aur', 'wapas', 'add'].includes(prev)) {
-      return true;
-    }
+  if (index === tokens.length - 1) {
+    return true;
   }
-  if (index === tokens.length - 1 && index > 0) {
-    if (!isNumberToken(tokens, index - 1)) {
-      return true;
-    }
-  }
+
   return false;
 }
 
@@ -187,19 +194,37 @@ function isBaseNumberOrMultiplierToken(token: string): boolean {
 
 function isNumberToken(tokens: string[], index: number): boolean {
   const t = tokens[index].toLowerCase();
-  if (isDoVerb(tokens, index)) return false;
+
+  // Special disambiguation for "do" (give verb vs. number two)
+  if (t === 'do' || t === 'दो') {
+    // 1. Verb rule: treat "do" as a verb when it directly follows "de", "udhaar", "likh", "kar", or "add", or is the last token.
+    if (isDoVerb(tokens, index)) {
+      return false;
+    }
+    // 2. Number rule: treat it as the number two when followed by a multiplier (sau/hazaar/lakh) or a currency word,
+    // or when directly continuing a multiplier unit (e.g. "ek sau do" = 102, "do hazaar do" = 2002).
+    if (index + 1 < tokens.length) {
+      const next = tokens[index + 1].toLowerCase();
+      if (MULTIPLIER_WORDS.has(next) || CURRENCY_WORDS.has(next)) {
+        return true;
+      }
+    }
+    if (index > 0) {
+      const prev = tokens[index - 1].toLowerCase();
+      if (MULTIPLIER_WORDS.has(prev)) {
+        return true;
+      }
+    }
+    // 3. If it is still ambiguous, do not treat as number two (ask a clarifying question; never guess).
+    return false;
+  }
+
   return isBaseNumberOrMultiplierToken(t);
 }
 
 function isValidPreMultiplierToken(tokens: string[], index: number): boolean {
   if (index < 0) return false;
-  const t = tokens[index].toLowerCase();
-  return (
-    /^\d+(\.\d+)?$/.test(t) ||
-    /^\d+k$/i.test(t) ||
-    BASE_NUMBER_WORDS[t] !== undefined ||
-    FRACTIONS[t] !== undefined
-  );
+  return isNumberToken(tokens, index);
 }
 
 function parseTokenSpan(tokens: string[]): number | null {

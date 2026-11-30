@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert';
 import './setup';
-import { parseSpeechIntent } from '../lib/intent-parser';
+import { parseSpeechIntent, numberToHindiWords } from '../lib/intent-parser';
 import { Customer } from '../lib/types';
 
 const seedCustomers: Customer[] = [
@@ -208,6 +208,193 @@ describe('Adversarial & Edge Case Parser Test Suite', () => {
       assert.strictEqual(res.intent, 'UNKNOWN');
       assert.strictEqual(res.requiresConfirmation, false);
       assert.ok(res.clarificationPrompt);
+    });
+  });
+
+  // 7. "do" (give vs. two) ambiguity and safety tests
+  describe('7. "do" (give vs. two) ambiguity invariants', () => {
+    test('"Rahul ko de do do sau rupaye udhaar" -> ADD_CREDIT 200', () => {
+      const res = parseSpeechIntent('Rahul ko de do do sau rupaye udhaar', seedCustomers);
+      assert.strictEqual(res.intent, 'ADD_CREDIT');
+      assert.strictEqual(res.amount, 200);
+      assert.strictEqual(res.customerName, 'Rahul Sharma');
+      assert.strictEqual(res.requiresConfirmation, true);
+    });
+
+    test('"Rahul ko udhaar de do do sau" -> ADD_CREDIT 200', () => {
+      const res = parseSpeechIntent('Rahul ko udhaar de do do sau', seedCustomers);
+      assert.strictEqual(res.intent, 'ADD_CREDIT');
+      assert.strictEqual(res.amount, 200);
+      assert.strictEqual(res.customerName, 'Rahul Sharma');
+      assert.strictEqual(res.requiresConfirmation, true);
+    });
+
+    test('"Rahul ko udhaar do 300" -> ADD_CREDIT 300', () => {
+      const res = parseSpeechIntent('Rahul ko udhaar do 300', seedCustomers);
+      assert.strictEqual(res.intent, 'ADD_CREDIT');
+      assert.strictEqual(res.amount, 300);
+      assert.strictEqual(res.customerName, 'Rahul Sharma');
+      assert.strictEqual(res.requiresConfirmation, true);
+    });
+
+    test('"Rahul ko 300 udhaar do" -> ADD_CREDIT 300', () => {
+      const res = parseSpeechIntent('Rahul ko 300 udhaar do', seedCustomers);
+      assert.strictEqual(res.intent, 'ADD_CREDIT');
+      assert.strictEqual(res.amount, 300);
+      assert.strictEqual(res.customerName, 'Rahul Sharma');
+      assert.strictEqual(res.requiresConfirmation, true);
+    });
+
+    test('"Rahul ko do udhaar de do" -> ask what amount (do not record 2)', () => {
+      const res = parseSpeechIntent('Rahul ko do udhaar de do', seedCustomers);
+      assert.strictEqual(res.intent, 'ADD_CREDIT');
+      assert.strictEqual(res.amount, undefined, 'Must not record amount 2');
+      assert.strictEqual(res.requiresConfirmation, false, 'Must not allow confirmation without clear amount');
+      assert.ok(res.clarificationPrompt, 'Must ask clarifying question for amount');
+      assert.match(res.clarificationPrompt, /kitne rupaye/i);
+    });
+
+    test('"Rahul ko do sau rupaye udhaar de do" -> 200 (keep)', () => {
+      const res = parseSpeechIntent('Rahul ko do sau rupaye udhaar de do', seedCustomers);
+      assert.strictEqual(res.intent, 'ADD_CREDIT');
+      assert.strictEqual(res.amount, 200);
+      assert.strictEqual(res.customerName, 'Rahul Sharma');
+      assert.strictEqual(res.requiresConfirmation, true);
+    });
+
+    test('"Rahul ko do rupaye udhaar de do" -> 2 (keep)', () => {
+      const res = parseSpeechIntent('Rahul ko do rupaye udhaar de do', seedCustomers);
+      assert.strictEqual(res.intent, 'ADD_CREDIT');
+      assert.strictEqual(res.amount, 2);
+      assert.strictEqual(res.customerName, 'Rahul Sharma');
+      assert.strictEqual(res.requiresConfirmation, true);
+    });
+
+    test('"राहुल को दे दो दो सौ रुपये उधार" -> Devanagari ADD_CREDIT 200', () => {
+      const res = parseSpeechIntent('राहुल को दे दो दो सौ रुपये उधार', seedCustomers);
+      assert.strictEqual(res.intent, 'ADD_CREDIT');
+      assert.strictEqual(res.amount, 200);
+      assert.strictEqual(res.customerName, 'Rahul Sharma');
+      assert.strictEqual(res.requiresConfirmation, true);
+    });
+
+    test('"राहुल को दो उधार दे दो" -> Devanagari ask what amount (do not record 2)', () => {
+      const res = parseSpeechIntent('राहुल को दो उधार दे दो', seedCustomers);
+      assert.strictEqual(res.intent, 'ADD_CREDIT');
+      assert.strictEqual(res.amount, undefined);
+      assert.strictEqual(res.requiresConfirmation, false);
+      assert.ok(res.clarificationPrompt);
+    });
+  });
+
+  // 8. Property-style test: generated amounts across 1 to 9,999 (words & digits)
+  describe('8. Property-style test over amounts 1 to 9,999 in Roman number words and digits', () => {
+    test('asserts parsed amount is exact or parser asks a question, never a different amount', () => {
+      const testAmounts = new Set<number>();
+
+      // 1 to 100 complete
+      for (let i = 1; i <= 100; i++) {
+        testAmounts.add(i);
+      }
+
+      // Numbers ending in 2 (102, 202, ... 992)
+      for (let i = 102; i <= 1000; i += 10) {
+        testAmounts.add(i);
+      }
+
+      // Hundreds and 50s
+      for (let i = 150; i <= 9900; i += 50) {
+        testAmounts.add(i);
+      }
+
+      // Thousands and compound thousands
+      for (let th = 1000; th <= 9000; th += 1000) {
+        testAmounts.add(th);
+        testAmounts.add(th + 2);
+        testAmounts.add(th + 12);
+        testAmounts.add(th + 20);
+        testAmounts.add(th + 22);
+        testAmounts.add(th + 200);
+        testAmounts.add(th + 250);
+        testAmounts.add(th + 500);
+      }
+
+      // Diverse sample across the entire 1..9999 space
+      for (let i = 1; i <= 9999; i += 43) {
+        testAmounts.add(i);
+      }
+      testAmounts.add(9999);
+
+      for (const amount of testAmounts) {
+        // Test 1: Digits with "rupaye udhaar de do"
+        const phraseDigits = `Rahul ko ${amount} rupaye udhaar de do`;
+        const resDigits = parseSpeechIntent(phraseDigits, seedCustomers);
+        if (resDigits.amount !== undefined && resDigits.amount !== null) {
+          assert.strictEqual(
+            resDigits.amount,
+            amount,
+            `Digits phrase "${phraseDigits}" parsed wrong amount: got ${resDigits.amount}, expected ${amount}`
+          );
+        } else {
+          assert.strictEqual(
+            resDigits.requiresConfirmation,
+            false,
+            `Digits phrase "${phraseDigits}" without amount must ask a question (requiresConfirmation must be false)`
+          );
+        }
+
+        // Test 2: Digits with "udhaar"
+        const phraseDigitsShort = `Rahul ko ${amount} udhaar`;
+        const resDigitsShort = parseSpeechIntent(phraseDigitsShort, seedCustomers);
+        if (resDigitsShort.amount !== undefined && resDigitsShort.amount !== null) {
+          assert.strictEqual(
+            resDigitsShort.amount,
+            amount,
+            `Short digits phrase "${phraseDigitsShort}" parsed wrong amount: got ${resDigitsShort.amount}, expected ${amount}`
+          );
+        } else {
+          assert.strictEqual(
+            resDigitsShort.requiresConfirmation,
+            false,
+            `Short digits phrase "${phraseDigitsShort}" without amount must ask a question`
+          );
+        }
+
+        // Test 3: Roman number words with "rupaye udhaar de do"
+        const words = numberToHindiWords(amount);
+        const phraseWords = `Rahul ko ${words} rupaye udhaar de do`;
+        const resWords = parseSpeechIntent(phraseWords, seedCustomers);
+        if (resWords.amount !== undefined && resWords.amount !== null) {
+          assert.strictEqual(
+            resWords.amount,
+            amount,
+            `Words phrase "${phraseWords}" parsed wrong amount: got ${resWords.amount}, expected ${amount}`
+          );
+        } else {
+          assert.strictEqual(
+            resWords.requiresConfirmation,
+            false,
+            `Words phrase "${phraseWords}" without amount must ask a question`
+          );
+        }
+
+        // Test 4: Roman number words with "udhaar de do"
+        const phraseWordsDe = `Rahul ko ${words} udhaar de do`;
+        const resWordsDe = parseSpeechIntent(phraseWordsDe, seedCustomers);
+        if (resWordsDe.amount !== undefined && resWordsDe.amount !== null) {
+          assert.strictEqual(
+            resWordsDe.amount,
+            amount,
+            `Words phrase "${phraseWordsDe}" parsed wrong amount: got ${resWordsDe.amount}, expected ${amount}`
+          );
+        } else {
+          assert.strictEqual(
+            resWordsDe.requiresConfirmation,
+            false,
+            `Words phrase "${phraseWordsDe}" without amount must ask a question`
+          );
+        }
+      }
     });
   });
 });
