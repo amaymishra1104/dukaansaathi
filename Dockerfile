@@ -13,8 +13,7 @@ COPY app ./app
 COPY components ./components
 COPY lib ./lib
 COPY public ./public
-COPY styles ./styles
-COPY next.config.ts tsconfig.json postcss.config.mjs ./
+COPY next.config.ts tsconfig.json ./
 
 # Disable Next.js telemetry during build
 ENV NEXT_TELEMETRY_DISABLED=1
