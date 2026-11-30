@@ -1,0 +1,52 @@
+1
+00:00:00,500 --> 00:00:14,876
+Millions of Indian kirana stores still track customer credit in paper notebooks, causing lost registers and bitter disputes. DukaanSaathi lets shopkeepers manage business simply by speaking naturally.
+
+2
+00:00:15,326 --> 00:00:28,094
+In this automated recording, commands are typed as the microphone transcript; on a mobile phone, the shopkeeper simply speaks. Watch: Rahul ko paanch sau rupaye udhaar de do.
+
+3
+00:00:28,544 --> 00:00:43,112
+DukaanSaathi displays a confirmation card showing previous balance fifteen hundred, amount five hundred, and new balance two thousand. We confirm: the digital Soundbox chimes and the ledger updates.
+
+4
+00:00:43,562 --> 00:00:55,682
+Now repayment: Priya ne do sau rupaye wapas kar diye. Payment is recognized, confirmed, and Priya's balance safely reduces from seven fifty to five fifty.
+
+5
+00:00:56,132 --> 00:01:08,276
+Now, safety: our core differentiator. First, a standard credit entry: Rahul ko ek hazaar udhaar. This safely queues one thousand rupees.
+
+6
+00:01:08,726 --> 00:01:20,246
+Second, negation safety: Rahul ne 500 wapas nahi kiye. DukaanSaathi detects negation, refuses to record, and asks for clarification.
+
+7
+00:01:20,696 --> 00:01:32,264
+Third, multi-target command: Sunita ko 100 aur Amit ko 200 udhaar. The parser refuses multi-target entries and asks for clarification.
+
+8
+00:01:32,714 --> 00:01:44,090
+Fourth, verbless direction: Rahul 500. Without a verb, it refuses to guess, asking: Rahul ko udhaar likhna hai ya Rahul ne jama kiye?
+
+9
+00:01:44,540 --> 00:01:58,244
+Fifth, speech glitch repeat: Rahul ko 500 500 udhaar. Instead of dangerously summing to one thousand, it catches the repeat and asks: Kul kitna: 500 ya 1000?
+
+10
+00:01:58,694 --> 00:02:07,622
+We also support native Devanagari script: अमित का हिसाब बताओ instantly retrieves Amit's outstanding balance without altering financial data.
+
+11
+00:02:08,072 --> 00:02:21,488
+Financial integrity is paramount: double-tapping confirmation uses idempotency keys to ensure only one entry is saved. Overpayments exceeding debt are strictly rejected.
+
+12
+00:02:21,938 --> 00:02:35,282
+Refreshing the browser demonstrates rock-solid persistence. The engine operates strictly in integer paise, is backed by 107 passing tests, and uses row-level locking.
+
+13
+00:02:35,732 --> 00:02:51,092
+DukaanSaathi starts with a single command: docker compose up, with zero configuration. Browser voice requires Chrome, while typed input works anywhere. The full open-source repository is on GitHub.
+

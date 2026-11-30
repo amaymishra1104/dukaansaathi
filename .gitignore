@@ -42,3 +42,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# demo media
+demo/*.mp4
+demo/*.webm
+demo/raw*
+demo/audio_parts*
+

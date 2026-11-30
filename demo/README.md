@@ -6,11 +6,41 @@ This directory contains the automated walkthrough script, timed subtitles, narra
 
 ## Deliverables
 
-- `demo/dukaansaathi-demo.mp4`: Final composed walkthrough video (5 minutes 18 seconds, 1280x720, H.264 video, AAC audio, burned subtitles).
-- `demo/record.ts`: Playwright script that drives Chromium at 1920x1080 with deliberate pauses and natural typing speeds.
-- `demo/make_narration.py`: Python script synthesizing natural Indian English AI voiceover using `edge-tts` (`en-IN-PrabhatNeural`) and generating synchronized subtitles.
-- `demo/narration.srt`: Timed SubRip subtitles spanning all 6 required scenes (0:00 to 5:18).
-- `demo/narration.mp3`: Master narration audio track.
+- `demo/dukaansaathi-demo-3min.mp4`: Final concise competition walkthrough (2 minutes 51 seconds, 1280x720, H.264 video, AAC audio, burned subtitles, strictly under 3:00 limit). Note: Video binaries are gitignored per repository guidelines; generate locally using instructions below.
+- `demo/dukaansaathi-demo.mp4`: Extended walkthrough video (5 minutes 18 seconds, 1280x720).
+- `demo/record_3min.ts`: Playwright script driving the 3-minute concise competition walkthrough.
+- `demo/make_narration_3min.py`: Python script synthesizing the 3-minute Indian English narration and synchronized subtitles.
+- `demo/narration_3min.srt`: Timed subtitles for the 3-minute video.
+- `demo/narration_3min.mp3`: Master narration audio track for the 3-minute video.
+- `demo/record.ts`: Playwright script that drives Chromium for the 5-minute extended walkthrough.
+- `demo/make_narration.py`: Python script synthesizing voiceover for the 5-minute walkthrough.
+- `demo/narration.srt`: Timed SubRip subtitles for the 5-minute video.
+- `demo/narration.mp3`: Master narration audio track for the 5-minute video.
+
+---
+
+## 3-Minute Competition Video Structure (2m 51s)
+
+1. **0:00 – 0:15 | The Kirana Problem & Solution**
+   - Lost books, ink spills, end-of-month customer disputes.
+   - DukaanSaathi: Voice-first khata powered by safety-first AI.
+2. **0:15 – 0:45 | Voice Credit & Payment Workflow**
+   - Note on browser testing: Typed transcripts simulate microphone input.
+   - `"Rahul ko paanch sau rupaye udhaar de do"` -> Modal preview, confirmation, soundbox chime, balance ₹1,500 to ₹2,000.
+   - `"Priya ne do sau rupaye diye"` -> Payment recorded, balance ₹750 to ₹550.
+3. **0:45 – 1:50 | Safety & Refusal to Guess (Zero Financial Hallucination)**
+   - High value: `"Suresh ko ek hazaar udhaar"` -> confirmed.
+   - Negation: `"Rahul ko paanch sau udhaar nahi dena"` -> refusal to write.
+   - Ambiguity / Multiple Targets: `"Ramesh aur Suresh ko 500"` -> asks to record one customer at a time.
+   - Verbless Direction: `"Rahul paanch sau"` -> asks credit or payment.
+   - Glitch Repeat: `"Rahul ko 500 500 udhaar"` -> asks "Kul kitna: 500 ya 1000?"
+   - Devanagari Hindi: `"अमित का हिसाब बताओ"` -> opens profile, zero balance modification.
+4. **1:50 – 2:25 | Enterprise Integrity & Persistence**
+   - Integer paise everywhere (₹0.00 drift).
+   - Atomic audit ledger inspection, page refresh demonstrating persistent JSON store.
+5. **2:25 – 2:51 | Docker Deployment & Open Source Wrap-up**
+   - One-command docker deployment: `docker compose up`.
+   - Complete GitHub source link: `github.com/amaymishra1104/dukaansaathi`.
 
 ---
 
