@@ -394,7 +394,88 @@ describe('Adversarial & Edge Case Parser Test Suite', () => {
             `Words phrase "${phraseWordsDe}" without amount must ask a question`
           );
         }
+
+        // Test 5: Double phrase repeat (speech-recognition stutter/repeat) must NEVER return sum
+        const phraseDouble = `${phraseDigits} ${phraseDigits}`;
+        const resDouble = parseSpeechIntent(phraseDouble, seedCustomers);
+        assert.notStrictEqual(
+          resDouble.amount,
+          amount * 2,
+          `Repeated phrase "${phraseDouble}" must NEVER return sum ${amount * 2}`
+        );
+        assert.strictEqual(
+          resDouble.requiresConfirmation,
+          false,
+          `Repeated phrase "${phraseDouble}" must require clarification, not direct confirmation`
+        );
       }
+    });
+  });
+
+  // 9. Adjacent amount spans with no conjunction (speech repeat vs. valid continuation)
+  describe('9. Adjacent amount spans with no conjunction must never be summed', () => {
+    test('"Rahul ko 500 500 udhaar" -> asks clarification, never returns 1000', () => {
+      const res = parseSpeechIntent('Rahul ko 500 500 udhaar', seedCustomers);
+      assert.notStrictEqual(res.amount, 1000, 'Must never sum adjacent 500 500 to 1000');
+      assert.strictEqual(res.intent, 'UNKNOWN');
+      assert.strictEqual(res.requiresConfirmation, false);
+      assert.strictEqual(res.clarificationPrompt, 'Kul kitna: 500 ya 1000?');
+    });
+
+    test('"Rahul ko paanch sau paanch sau udhaar" -> asks clarification, never returns 1000', () => {
+      const res = parseSpeechIntent('Rahul ko paanch sau paanch sau udhaar', seedCustomers);
+      assert.notStrictEqual(res.amount, 1000, 'Must never sum paanch sau paanch sau to 1000');
+      assert.strictEqual(res.intent, 'UNKNOWN');
+      assert.strictEqual(res.requiresConfirmation, false);
+      assert.strictEqual(res.clarificationPrompt, 'Kul kitna: 500 ya 1000?');
+    });
+
+    test('"Rahul ko ek hazaar ek hazaar udhaar" -> asks clarification, never returns 2000', () => {
+      const res = parseSpeechIntent('Rahul ko ek hazaar ek hazaar udhaar', seedCustomers);
+      assert.notStrictEqual(res.amount, 2000, 'Must never sum ek hazaar ek hazaar to 2000');
+      assert.strictEqual(res.intent, 'UNKNOWN');
+      assert.strictEqual(res.requiresConfirmation, false);
+      assert.strictEqual(res.clarificationPrompt, 'Kul kitna: 1000 ya 2000?');
+    });
+
+    test('"Rahul ko do sau do sau udhaar" -> asks clarification, never returns 400', () => {
+      const res = parseSpeechIntent('Rahul ko do sau do sau udhaar', seedCustomers);
+      assert.notStrictEqual(res.amount, 400, 'Must never sum do sau do sau to 400');
+      assert.strictEqual(res.intent, 'UNKNOWN');
+      assert.strictEqual(res.requiresConfirmation, false);
+      assert.strictEqual(res.clarificationPrompt, 'Kul kitna: 200 ya 400?');
+    });
+
+    test('Keep working: "Rahul ko do hazaar paanch sau udhaar" -> ADD_CREDIT 2500', () => {
+      const res = parseSpeechIntent('Rahul ko do hazaar paanch sau udhaar', seedCustomers);
+      assert.strictEqual(res.intent, 'ADD_CREDIT');
+      assert.strictEqual(res.amount, 2500);
+      assert.strictEqual(res.customerName, 'Rahul Sharma');
+      assert.strictEqual(res.requiresConfirmation, true);
+    });
+
+    test('Keep working: "Rahul ko ek sau do udhaar" -> ADD_CREDIT 102', () => {
+      const res = parseSpeechIntent('Rahul ko ek sau do udhaar', seedCustomers);
+      assert.strictEqual(res.intent, 'ADD_CREDIT');
+      assert.strictEqual(res.amount, 102);
+      assert.strictEqual(res.customerName, 'Rahul Sharma');
+      assert.strictEqual(res.requiresConfirmation, true);
+    });
+
+    test('Keep working: "Rahul ko do sau aur pachas udhaar" -> ADD_CREDIT 250', () => {
+      const res = parseSpeechIntent('Rahul ko do sau aur pachas udhaar', seedCustomers);
+      assert.strictEqual(res.intent, 'ADD_CREDIT');
+      assert.strictEqual(res.amount, 250);
+      assert.strictEqual(res.customerName, 'Rahul Sharma');
+      assert.strictEqual(res.requiresConfirmation, true);
+    });
+
+    test('Keep working: "Priya ne do sau do diye" -> RECORD_PAYMENT 202', () => {
+      const res = parseSpeechIntent('Priya ne do sau do diye', seedCustomers);
+      assert.strictEqual(res.intent, 'RECORD_PAYMENT');
+      assert.strictEqual(res.amount, 202);
+      assert.strictEqual(res.customerName, 'Priya Verma');
+      assert.strictEqual(res.requiresConfirmation, true);
     });
   });
 });

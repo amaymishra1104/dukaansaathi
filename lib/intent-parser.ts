@@ -355,85 +355,110 @@ export function extractAmountsDetails(text: string): AmountDetailsResult {
     }
   }
 
-  interface RawSpan {
+  interface Chunk {
     tokens: string[];
     startIndex: number;
     endIndex: number;
     value: number;
+    unit: number;
   }
 
-  function getSpanUnitMultiplier(tokens: string[]): number {
-    if (tokens.length === 0) return 1;
-    const lastTok = tokens[tokens.length - 1].toLowerCase();
-    return MULTIPLIERS[lastTok] || 1;
-  }
+  const chunks: Chunk[] = [];
+  let i = 0;
 
-  const rawSpans: RawSpan[] = [];
-  let curTokens: string[] = [];
-  let curStart = -1;
+  while (i < rawTokens.length) {
+    if (!isNumberToken(rawTokens, i)) {
+      i++;
+      continue;
+    }
 
-  for (let i = 0; i < rawTokens.length; i++) {
-    if (isNumberToken(rawTokens, i)) {
-      if (curTokens.length === 0) {
-        curStart = i;
+    const chunkStart = i;
+    const chunkTokens: string[] = [];
+
+    // Check for fraction prefix: "saadhe", "sadhe", "साढ़े"
+    const tokLower = rawTokens[i].toLowerCase();
+    if (tokLower === 'saadhe' || tokLower === 'sadhe' || tokLower === 'साढ़े') {
+      chunkTokens.push(rawTokens[i]);
+      i++;
+      if (i < rawTokens.length && isNumberToken(rawTokens, i)) {
+        chunkTokens.push(rawTokens[i]);
+        i++;
       }
-      curTokens.push(rawTokens[i]);
+      if (i < rawTokens.length && isNumberToken(rawTokens, i) && MULTIPLIERS[rawTokens[i].toLowerCase()]) {
+        chunkTokens.push(rawTokens[i]);
+        i++;
+      }
+    } else if (FRACTIONS[tokLower]) {
+      chunkTokens.push(rawTokens[i]);
+      i++;
+      if (i < rawTokens.length && isNumberToken(rawTokens, i) && MULTIPLIERS[rawTokens[i].toLowerCase()]) {
+        chunkTokens.push(rawTokens[i]);
+        i++;
+      }
     } else {
-      if (curTokens.length > 0) {
-        const val = parseTokenSpan(curTokens);
-        if (val !== null && val > 0) {
-          rawSpans.push({
-            tokens: curTokens,
-            startIndex: curStart,
-            endIndex: i - 1,
-            value: val,
-          });
-        }
-        curTokens = [];
-        curStart = -1;
+      chunkTokens.push(rawTokens[i]);
+      i++;
+      // Check if followed by multiplier: "paanch sau", "do hazaar", "5 sau", etc.
+      if (i < rawTokens.length && isNumberToken(rawTokens, i) && MULTIPLIERS[rawTokens[i].toLowerCase()]) {
+        chunkTokens.push(rawTokens[i]);
+        i++;
       }
     }
-  }
-  if (curTokens.length > 0) {
-    const val = parseTokenSpan(curTokens);
+
+    const val = parseTokenSpan(chunkTokens);
     if (val !== null && val > 0) {
-      rawSpans.push({
-        tokens: curTokens,
-        startIndex: curStart,
-        endIndex: rawTokens.length - 1,
+      const lastTok = chunkTokens[chunkTokens.length - 1].toLowerCase();
+      const unit = MULTIPLIERS[lastTok] || (/^\d+k$/i.test(lastTok) ? 1000 : 1);
+      chunks.push({
+        tokens: chunkTokens,
+        startIndex: chunkStart,
+        endIndex: i - 1,
         value: val,
+        unit,
       });
     }
   }
 
-  // Combine spans connected by "aur" / "and" / "और" ONLY if the second part is a valid continuation
-  const mergedSpans: RawSpan[] = [];
-  let sIdx = 0;
+  // Combine chunks only if there is a valid descending continuation relationship.
+  // Adjacent chunks with no conjunction or joined by "aur" must NEVER be summed if they are not a continuation.
+  const mergedSpans: Chunk[] = [];
+  let cIdx = 0;
 
-  while (sIdx < rawSpans.length) {
-    let current = rawSpans[sIdx];
+  while (cIdx < chunks.length) {
+    let current = chunks[cIdx];
 
-    while (sIdx + 1 < rawSpans.length) {
-      const next = rawSpans[sIdx + 1];
+    while (cIdx + 1 < chunks.length) {
+      const next = chunks[cIdx + 1];
+
+      // Check if directly adjacent (NO words in between)
+      const isDirectlyAdjacent = next.startIndex === current.endIndex + 1;
+
+      // Check if joined by "aur" / "and" / "और"
       const isDirectlyJoinedByAur =
         next.startIndex === current.endIndex + 2 &&
         ['aur', 'and', 'और'].includes(rawTokens[current.endIndex + 1].toLowerCase());
 
-      if (isDirectlyJoinedByAur) {
-        const unitA = getSpanUnitMultiplier(current.tokens);
-        const isValidContinuation = unitA > 1 && next.value < unitA;
+      if (isDirectlyAdjacent || isDirectlyJoinedByAur) {
+        const isValidContinuation =
+          current.unit > 1 &&
+          next.unit < current.unit &&
+          next.value < current.unit;
 
         if (isValidContinuation) {
+          const connectorTokens = isDirectlyJoinedByAur ? [rawTokens[current.endIndex + 1]] : [];
           current = {
-            tokens: [...current.tokens, rawTokens[current.endIndex + 1], ...next.tokens],
+            tokens: [...current.tokens, ...connectorTokens, ...next.tokens],
             startIndex: current.startIndex,
             endIndex: next.endIndex,
             value: current.value + next.value,
+            unit: next.unit,
           };
-          sIdx++;
+          cIdx++;
         } else {
-          // Not a valid continuation! e.g. "paanch sau aur do sau" or "100 aur 200"
-          // Must return a clarifying question ("Kul kitna: 500 ya 700?"), never drop a number silently
+          // Adjacent spans with no valid continuation relationship!
+          // Rule:
+          // Identical adjacent spans = likely speech-recognition repeat. Ask "Kul kitna: 500 ya 1000?"
+          // Different adjacent spans: ask a clarifying question. Never return the sum.
           const sum = current.value + next.value;
           return {
             amount: null,
@@ -449,7 +474,7 @@ export function extractAmountsDetails(text: string): AmountDetailsResult {
     }
 
     mergedSpans.push(current);
-    sIdx++;
+    cIdx++;
   }
 
   const values: number[] = mergedSpans.map((s) => s.value).filter((v) => v > 0);
