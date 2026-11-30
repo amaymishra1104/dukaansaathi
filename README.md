@@ -105,7 +105,25 @@ Shopkeepers can tap the central microphone button and speak commands such as:
 
 ---
 
-## 💻 Setup & Execution Instructions
+## 🐳 Run with Docker (One-Command Start)
+
+You can run DukaanSaathi with a single Docker command — **no `.env` file or API keys are required**:
+
+```bash
+docker compose up --build
+```
+
+Then open **[http://localhost:3000](http://localhost:3000)** in your browser.
+
+> [!NOTE]
+> - **Zero Configuration / No API Keys**: DukaanSaathi requires zero external API keys or secret credentials. It runs completely self-contained out of the box using its built-in JSON data ledger.
+> - **Persistent Data Volume**: A named Docker volume (`dukaan_data`) mounts to `/app/data` to ensure all customer records, transactions, and balances persist across container restarts.
+> - **Browser Voice Input**: Live microphone voice recognition uses the browser's native Web Speech API and requires **Google Chrome** or a Chromium-based browser (Edge, Brave).
+> - **Universal Browser Support**: In any browser (including Safari and Firefox), you can freely interact using the keyboard text input fallback bar or the quick sample command chips.
+
+---
+
+## 💻 Setup & Execution Instructions (Local)
 
 ### Prerequisites
 - Node.js 18.x, 20.x, or 22.x
@@ -154,10 +172,12 @@ npm start
 
 ## 🧪 Automated Test Suite
 
-DukaanSaathi includes 41 automated tests across 3 suites:
-1. `tests/parser.test.ts`: 33 NLP and speech intent test cases (Hindi words, fractions, decimals, transliterations, ambiguity, corrections).
-2. `tests/api-validation.test.ts`: 6 invariant tests (integer paise, non-positive rejection, overpayment rejection, idempotency, customer deduplication).
-3. `tests/concurrency.test.ts`: 2 concurrency & ACID tests (20 parallel writes with row locking, lost-update prevention, ledger consistency).
+DukaanSaathi includes 107 automated tests across 5 suites:
+1. `tests/parser.test.ts`: NLP and speech intent test cases (Hindi words, fractions, decimals, transliterations, ambiguity, corrections).
+2. `tests/parser-adversarial.test.ts`: Adversarial test suite with table-driven tests over numbers, repeat glitch protections, and property-based generator.
+3. `tests/api-validation.test.ts`: Invariant tests (integer paise, non-positive rejection, overpayment rejection, idempotency, customer deduplication).
+4. `tests/concurrency.test.ts`: Concurrency & ACID tests (parallel writes with row locking, lost-update prevention, ledger consistency).
+5. `tests/http-routes.test.ts`: HTTP route integration tests (malformed JSON rejection, 404 handling, range validation, etc.).
 
 Run the full test suite:
 ```bash

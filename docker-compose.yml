@@ -1,0 +1,37 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - HOSTNAME=0.0.0.0
+      - NODE_ENV=production
+      - ENABLE_DEMO_RESET=true
+    volumes:
+      - dukaan_data:/app/data
+    restart: unless-stopped
+
+# Optional PostgreSQL service for production scale:
+# To use PostgreSQL instead of the embedded JSON store:
+# 1. Uncomment the postgres service below and the postgres_data volume.
+# 2. Add DATABASE_URL to app environment:
+#    DATABASE_URL: "postgres://dukaan:dukaanpass@postgres:5432/dukaansaathi"
+#
+#   postgres:
+#     image: postgres:16-alpine
+#     environment:
+#       POSTGRES_USER: dukaan
+#       POSTGRES_PASSWORD: dukaanpass
+#       POSTGRES_DB: dukaansaathi
+#     volumes:
+#       - postgres_data:/var/lib/postgresql/data
+#     ports:
+#       - "5432:5432"
+#     restart: unless-stopped
+
+volumes:
+  dukaan_data:
+#   postgres_data:
